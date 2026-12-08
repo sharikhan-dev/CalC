@@ -1,0 +1,19 @@
+{
+  "id": "fx82es",
+  "routeSlug": "82es",
+  "brandName": "SCI-CALC",
+  "modelCode": "82ES PLUS",
+  "subtitle": "NATURAL-V.P.A.M.  2nd edition",
+  "designWidth": 380,
+  "designHeight": 800,
+  "physicalMm": { "width": 77, "height": 161.5 },
+  "functionsCount": 252,
+  "digitsDisplay": "10+2",
+  "powerSource": "1 × AAA (R03) battery only",
+  "hasSolar": false,
+  "dpadStyle": "silver-replay",
+  "cornerRadius": "24px 24px 30px 30px",
+  "themeClass": "calc-theme-82es",
+  "accentColor": "#e8892b",
+  "verifyNote": "Verified from official spec page: 252 functions, 161.5x77x13.8 mm, 1xAAA battery only (no solar panel). TODO-VERIFY: tune exact charcoal body & warm DEL/AC hex shades against reference photos."
+}

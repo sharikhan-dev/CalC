@@ -1,0 +1,31 @@
+{
+  "defaultMode": "COMP",
+  "apps": [
+    { "id": "COMP", "index": 1, "label": "Calculate", "short": "CALC", "icon": "±" },
+    { "id": "STAT", "index": 2, "label": "Statistics", "short": "STAT", "icon": "Σ" },
+    { "id": "DIST", "index": 3, "label": "Distribution", "short": "DIST", "icon": "∩" },
+    { "id": "SPREADSHEET", "index": 4, "label": "Spreadsheet", "short": "SHEET", "icon": "▦" },
+    { "id": "TABLE", "index": 5, "label": "Table", "short": "TABLE", "icon": "fx" },
+    { "id": "EQN", "index": 6, "label": "Equation", "short": "EQN", "icon": "x=" },
+    { "id": "INEQ", "index": 7, "label": "Inequality", "short": "INEQ", "icon": "≥" },
+    { "id": "CMPLX", "index": 8, "label": "Complex", "short": "CMPLX", "icon": "i" },
+    { "id": "BASE-N", "index": 9, "label": "Base-N", "short": "BASE", "icon": "01" },
+    { "id": "MATRIX", "index": 10, "label": "Matrix", "short": "MAT", "icon": "[]" },
+    { "id": "VECTOR", "index": 11, "label": "Vector", "short": "VCT", "icon": "→" },
+    { "id": "RATIO", "index": 12, "label": "Ratio", "short": "RATIO", "icon": "a:b" },
+    { "id": "VERIFY", "index": 13, "label": "Verify", "short": "VER", "icon": "✓" },
+    { "id": "MATHBOX", "index": 14, "label": "Math Box", "short": "MBOX", "icon": "⚄" },
+    { "id": "PERIODIC", "index": 15, "label": "Periodic Table", "short": "ELEM", "icon": "H", "todoVerify": true }
+  ],
+  "errors": {
+    "Math ERROR": "Calculation result out of range or illegal math operation",
+    "Syntax ERROR": "Format or syntax problem in expression",
+    "Stack ERROR": "Numeric or command stack capacity exceeded",
+    "Argument ERROR": "Invalid argument passed to function",
+    "Dimension ERROR": "Incompatible matrix or vector dimensions",
+    "Can't Solve": "Numeric solver could not locate a root",
+    "Circular ERROR": "Circular cell reference in Spreadsheet",
+    "Range ERROR": "Value out of permitted range"
+  },
+  "verifyNote": "TODO-VERIFY: confirm exact ClassWiz HOME app icon order and whether Periodic Table exists on FX-991CW"
+}

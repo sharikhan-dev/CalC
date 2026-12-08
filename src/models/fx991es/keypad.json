@@ -1,0 +1,72 @@
+{
+  "verifyNote": "FX-991ES PLUS 2nd edition keypad. Primary/SHIFT/ALPHA verified against official manual where documented; sub-revision items marked todoVerify.",
+  "rowSpacingPx": 8,
+  "topLeftKeys": [
+    { "id": "K_SHIFT", "label": "SHIFT", "action": "SHIFT", "variant": "shift", "sound": "modifier", "ariaLabel": "Shift modifier" },
+    { "id": "K_ALPHA", "label": "ALPHA", "action": "ALPHA", "variant": "alpha", "sound": "modifier", "ariaLabel": "Alpha modifier" },
+    { "id": "K_CALC", "label": "CALC", "shiftLabel": "SOLVE", "alphaLabel": "=", "action": "START_CALC", "shiftAction": "START_SOLVE", "alphaAction": "CHAR:=", "variant": "fn", "sound": "fn", "ariaLabel": "Calc, Shift Solve, Alpha Equals" },
+    { "id": "K_INT", "label": "∫dx", "shiftLabel": "d/dx", "alphaLabel": ":", "action": "TPL:integral", "shiftAction": "TPL:deriv", "alphaAction": "CHAR::", "variant": "fn", "sound": "fn", "ariaLabel": "Integral, Shift Derivative, Alpha Colon" }
+  ],
+  "topRightKeys": [
+    { "id": "K_MODE", "label": "MODE", "shiftLabel": "SETUP", "action": "MENU:MODE", "shiftAction": "MENU:SETUP", "variant": "ctrl", "sound": "modifier", "ariaLabel": "Mode, Shift Setup" },
+    { "id": "K_ON", "label": "ON", "action": "POWER_ON", "variant": "on", "sound": "accent", "ariaLabel": "Power On" },
+    { "id": "K_INV", "label": "x⁻¹", "shiftLabel": "x!", "action": "CHAR:⁻¹", "shiftAction": "CHAR:!", "variant": "fn", "sound": "fn", "ariaLabel": "Reciprocal, Shift Factorial" },
+    { "id": "K_LOGB", "label": "log□", "shiftLabel": "Σ", "action": "TPL:logbase", "shiftAction": "TPL:sum", "variant": "fn", "sound": "fn", "ariaLabel": "Log base, Shift Summation" }
+  ],
+  "fnRows": [
+    [
+      { "id": "K_FRAC", "label": "a/b", "shiftLabel": "d/c", "action": "TPL:frac", "shiftAction": "TPL:mixed_frac", "variant": "fn", "sound": "fn", "ariaLabel": "Fraction, Shift Mixed Fraction" },
+      { "id": "K_SQRT", "label": "√□", "shiftLabel": "∛□", "action": "TPL:sqrt", "shiftAction": "TPL:cbrt", "variant": "fn", "sound": "fn", "ariaLabel": "Square root, Shift Cube root" },
+      { "id": "K_SQ", "label": "x²", "shiftLabel": "x³", "action": "CHAR:²", "shiftAction": "CHAR:³", "variant": "fn", "sound": "fn", "ariaLabel": "Square, Shift Cube" },
+      { "id": "K_POW", "label": "xⁿ", "shiftLabel": "ⁿ√□", "action": "TPL:pow", "shiftAction": "TPL:nroot", "variant": "fn", "sound": "fn", "ariaLabel": "Power, Shift Nth root" },
+      { "id": "K_LOG", "label": "log", "shiftLabel": "10ˣ", "action": "FUNC:log", "shiftAction": "TPL:pow10", "variant": "fn", "sound": "fn", "ariaLabel": "Log base 10, Shift 10 to the x" },
+      { "id": "K_LN", "label": "ln", "shiftLabel": "eˣ", "action": "FUNC:ln", "shiftAction": "TPL:powe", "variant": "fn", "sound": "fn", "ariaLabel": "Natural log, Shift e to the x" }
+    ],
+    [
+      { "id": "K_NEG", "label": "(−)", "shiftLabel": "∠", "alphaLabel": "A", "action": "CHAR:−", "shiftAction": "CHAR:∠", "alphaAction": "VAR:A", "variant": "fn", "sound": "fn", "ariaLabel": "Negative, Shift Angle, Alpha A" },
+      { "id": "K_DMS", "label": "°′″", "shiftLabel": "FACT", "alphaLabel": "B", "action": "DMS_KEY", "shiftAction": "FACT", "alphaAction": "VAR:B", "variant": "fn", "sound": "fn", "ariaLabel": "DMS, Shift Prime Factorization, Alpha B", "todoVerify": true },
+      { "id": "K_HYP", "label": "hyp", "shiftLabel": "Abs", "alphaLabel": "C", "action": "MENU:HYP", "shiftAction": "TPL:abs", "alphaAction": "VAR:C", "variant": "fn", "sound": "fn", "ariaLabel": "Hyperbolic, Shift Abs, Alpha C" },
+      { "id": "K_SIN", "label": "sin", "shiftLabel": "sin⁻¹", "alphaLabel": "D", "action": "FUNC:sin", "shiftAction": "FUNC:asin", "alphaAction": "VAR:D", "variant": "fn", "sound": "fn", "ariaLabel": "Sine, Shift Arcsine, Alpha D" },
+      { "id": "K_COS", "label": "cos", "shiftLabel": "cos⁻¹", "alphaLabel": "E", "action": "FUNC:cos", "shiftAction": "FUNC:acos", "alphaAction": "VAR:E", "variant": "fn", "sound": "fn", "ariaLabel": "Cosine, Shift Arccosine, Alpha E" },
+      { "id": "K_TAN", "label": "tan", "shiftLabel": "tan⁻¹", "alphaLabel": "F", "action": "FUNC:tan", "shiftAction": "FUNC:atan", "alphaAction": "VAR:F", "variant": "fn", "sound": "fn", "ariaLabel": "Tangent, Shift Arctangent, Alpha F" }
+    ],
+    [
+      { "id": "K_RCL", "label": "RCL", "shiftLabel": "STO", "action": "MENU:RCL", "shiftAction": "MENU:STO", "variant": "fn", "sound": "fn", "ariaLabel": "Recall, Shift Store" },
+      { "id": "K_ENG", "label": "ENG", "shiftLabel": "←", "alphaLabel": "i", "action": "ENG_OR_I", "shiftAction": "ENG_LEFT", "alphaAction": "CONST:i", "variant": "fn", "sound": "fn", "ariaLabel": "Engineering or Imaginary i" },
+      { "id": "K_LP", "label": "(", "shiftLabel": "%", "action": "CHAR:(", "shiftAction": "CHAR:%", "variant": "fn", "sound": "fn", "ariaLabel": "Left parenthesis, Shift Percent" },
+      { "id": "K_RP", "label": ")", "shiftLabel": ",", "alphaLabel": "X", "action": "CHAR:)", "shiftAction": "CHAR:,", "alphaAction": "VAR:X", "variant": "fn", "sound": "fn", "ariaLabel": "Right parenthesis, Shift Comma, Alpha X" },
+      { "id": "K_SD", "label": "S⇔D", "shiftLabel": "a⇔d", "alphaLabel": "Y", "action": "TOGGLE_SD", "shiftAction": "TOGGLE_MIXED", "alphaAction": "VAR:Y", "variant": "fn", "sound": "fn", "ariaLabel": "Standard to Decimal, Shift Mixed Fraction, Alpha Y" },
+      { "id": "K_MPLUS", "label": "M+", "shiftLabel": "M−", "alphaLabel": "M", "action": "M_PLUS", "shiftAction": "M_MINUS", "alphaAction": "VAR:M", "variant": "fn", "sound": "fn", "ariaLabel": "Memory Plus, Shift Memory Minus, Alpha M" }
+    ]
+  ],
+  "numRows": [
+    [
+      { "id": "K_7", "label": "7", "shiftLabel": "CONST", "action": "CHAR:7", "shiftAction": "MENU:CONST", "variant": "num", "sound": "num", "ariaLabel": "7, Shift Constants (01-40)", "kbdHint": "7" },
+      { "id": "K_8", "label": "8", "shiftLabel": "CONV", "action": "CHAR:8", "shiftAction": "MENU:CONV", "variant": "num", "sound": "num", "ariaLabel": "8, Shift Conversions (01-40)", "kbdHint": "8" },
+      { "id": "K_9", "label": "9", "shiftLabel": "CLR", "action": "CHAR:9", "shiftAction": "MENU:CLR", "variant": "num", "sound": "num", "ariaLabel": "9, Shift Clear", "kbdHint": "9" },
+      { "id": "K_DEL", "label": "DEL", "shiftLabel": "INS", "action": "DEL", "shiftAction": "TOGGLE_INS", "variant": "accent", "sound": "accent", "ariaLabel": "Delete, Shift Insert", "kbdHint": "Backspace" },
+      { "id": "K_AC", "label": "AC", "shiftLabel": "OFF", "action": "AC", "shiftAction": "POWER_OFF", "variant": "accent", "sound": "accent", "ariaLabel": "All Clear, Shift Off", "kbdHint": "Esc" }
+    ],
+    [
+      { "id": "K_4", "label": "4", "shiftLabel": "MATRIX", "action": "CHAR:4", "shiftAction": "MODE:MATRIX", "variant": "num", "sound": "num", "ariaLabel": "4, Shift Matrix", "kbdHint": "4" },
+      { "id": "K_5", "label": "5", "shiftLabel": "VECTOR", "action": "CHAR:5", "shiftAction": "MODE:VECTOR", "variant": "num", "sound": "num", "ariaLabel": "5, Shift Vector", "kbdHint": "5" },
+      { "id": "K_6", "label": "6", "action": "CHAR:6", "variant": "num", "sound": "num", "ariaLabel": "6", "kbdHint": "6" },
+      { "id": "K_MUL", "label": "×", "shiftLabel": "nPr", "action": "CHAR:×", "shiftAction": "CHAR:P", "variant": "op", "sound": "op", "ariaLabel": "Multiply, Shift nPr", "kbdHint": "*" },
+      { "id": "K_DIV", "label": "÷", "shiftLabel": "nCr", "action": "CHAR:÷", "shiftAction": "CHAR:C", "variant": "op", "sound": "op", "ariaLabel": "Divide, Shift nCr", "kbdHint": "/" }
+    ],
+    [
+      { "id": "K_1", "label": "1", "shiftLabel": "STAT", "action": "CHAR:1", "shiftAction": "MODE:STAT", "variant": "num", "sound": "num", "ariaLabel": "1, Shift STAT", "kbdHint": "1" },
+      { "id": "K_2", "label": "2", "shiftLabel": "CMPLX", "action": "CHAR:2", "shiftAction": "SHIFT_CMPLX", "variant": "num", "sound": "num", "ariaLabel": "2, Shift CMPLX", "kbdHint": "2" },
+      { "id": "K_3", "label": "3", "shiftLabel": "BASE", "action": "CHAR:3", "shiftAction": "SHIFT_BASE", "variant": "num", "sound": "num", "ariaLabel": "3, Shift BASE", "kbdHint": "3" },
+      { "id": "K_ADD", "label": "+", "shiftLabel": "Pol", "action": "CHAR:+", "shiftAction": "FUNC:Pol", "variant": "op", "sound": "op", "ariaLabel": "Plus, Shift Pol", "kbdHint": "+" },
+      { "id": "K_SUB", "label": "−", "shiftLabel": "Rec", "action": "CHAR:−", "shiftAction": "FUNC:Rec", "variant": "op", "sound": "op", "ariaLabel": "Minus, Shift Rec", "kbdHint": "-" }
+    ],
+    [
+      { "id": "K_0", "label": "0", "shiftLabel": "Rnd", "action": "CHAR:0", "shiftAction": "FUNC:Rnd", "variant": "num", "sound": "num", "ariaLabel": "0, Shift Rnd", "kbdHint": "0" },
+      { "id": "K_DOT", "label": ".", "shiftLabel": "Ran#", "alphaLabel": "RanInt", "action": "CHAR:.", "shiftAction": "CONST:Ran#", "alphaAction": "FUNC:RanInt", "variant": "num", "sound": "num", "ariaLabel": "Decimal, Shift Ran#, Alpha RanInt#", "kbdHint": "." },
+      { "id": "K_EXP", "label": "×10ˣ", "shiftLabel": "π", "alphaLabel": "e", "action": "CHAR:E", "shiftAction": "CONST:pi", "alphaAction": "CONST:e", "variant": "num", "sound": "num", "ariaLabel": "Times 10 to x, Shift Pi, Alpha e", "kbdHint": "p" },
+      { "id": "K_ANS", "label": "Ans", "shiftLabel": "DRG▸", "alphaLabel": "PreAns", "action": "CONST:Ans", "shiftAction": "MENU:DRG", "alphaAction": "CONST:PreAns", "variant": "num", "sound": "num", "ariaLabel": "Answer, Shift DRG, Alpha PreAns", "todoVerify": true },
+      { "id": "K_EQ", "label": "=", "shiftLabel": "≈", "action": "EVAL", "shiftAction": "EVAL_APPROX", "variant": "num", "sound": "accent", "ariaLabel": "Equals, Shift Approx", "kbdHint": "Enter" }
+    ]
+  ]
+}

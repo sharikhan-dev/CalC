@@ -1,0 +1,9 @@
+{
+  "engine": "CW",
+  "style": "hires",
+  "bezelHeightPx": 130,
+  "screenBg": "#e4e8e6",
+  "screenInk": "#10151a",
+  "resolutionNote": "TODO-VERIFY: confirm exact hi-res 4-grayscale dot-matrix pixel count (63x192)",
+  "indicators": ["S", "A", "M", "D", "R", "G", "FIX", "SCI", "Math", "▲▼"]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "fx991es",
+  "routeSlug": "991es",
+  "brandName": "SCI-CALC",
+  "modelCode": "991ES PLUS",
+  "subtitle": "NATURAL-V.P.A.M.  TWO WAY POWER",
+  "designWidth": 380,
+  "designHeight": 800,
+  "physicalMm": { "width": 77, "height": 161.5 },
+  "functionsCount": 417,
+  "digitsDisplay": "10+2",
+  "powerSource": "Solar + Battery (LR44)",
+  "hasSolar": true,
+  "dpadStyle": "silver-replay",
+  "cornerRadius": "24px 24px 30px 30px",
+  "themeClass": "calc-theme-991es",
+  "accentColor": "#6da8dc",
+  "verifyNote": "Verified from official spec page: 417 functions, Natural-V.P.A.M. 10+2 digits, Solar + Battery (Two Way Power), solar panel above LCD. TODO-VERIFY: exact 96x31 dot-matrix resolution and faceplate hex match against hardware photos."
+}

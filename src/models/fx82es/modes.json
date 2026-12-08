@@ -1,0 +1,16 @@
+{
+  "defaultMode": "COMP",
+  "modes": [
+    { "id": "COMP", "index": 1, "label": "COMP", "title": "General Calculations" },
+    { "id": "STAT", "index": 2, "label": "STAT", "title": "Statistical Calculations" },
+    { "id": "TABLE", "index": 3, "label": "TABLE", "title": "Number Table Based on Expression" }
+  ],
+  "errors": {
+    "Math ERROR": "Result exceeds allowable calculation range, input exceeds allowable range, or illegal math operation.",
+    "Syntax ERROR": "There is a problem with the format of the calculation you are performing.",
+    "Stack ERROR": "The calculation exceeded the capacity of the numeric stack or command stack.",
+    "Argument ERROR": "There is a problem with the argument of the calculation you are performing.",
+    "Range ERROR": "The table range exceeds 30 rows or Start/End/Step values are invalid."
+  },
+  "verifyNote": "Verified against official FX-82ES PLUS manual: MODE 1:COMP, 2:STAT, 3:TABLE; Math/Syntax/Stack/Argument/Range ERROR with [AC]:Cancel and [◀][▶]:Goto."
+}

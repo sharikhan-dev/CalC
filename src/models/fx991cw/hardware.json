@@ -1,0 +1,16 @@
+{
+  "id": "fx991cw",
+  "routeSlug": "991cw",
+  "brandName": "SCI-CALC",
+  "modelCode": "991CW",
+  "subtitle": "CLASSWIZ  HIGH-RESOLUTION",
+  "designWidth": 380,
+  "designHeight": 800,
+  "physicalMm": { "width": 77, "height": 162 },
+  "hasSolar": true,
+  "dpadStyle": "cw-ok-ring",
+  "cornerRadius": "22px 22px 26px 26px",
+  "themeClass": "calc-theme-991cw",
+  "accentColor": "#2fa7a0",
+  "verifyNote": "TODO-VERIFY: confirm exact ClassWiz CW body curvature and accent color against reference photo"
+}

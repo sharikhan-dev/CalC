@@ -1,0 +1,243 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+
+  html, body, #root {
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* ============================================================================
+   MODEL HARDWARE THEMES (Section 2.7 — distinct physical materials per model)
+   ============================================================================ */
+
+.calc-theme-82es {
+  --calc-body: #2b2d31;
+  --calc-body-top: #35383e;
+  --calc-body-bottom: #212327;
+  --calc-body-rim: rgba(255, 255, 255, 0.14);
+  --calc-bezel: #17191c;
+  --calc-key-num-top: #efefe9;
+  --calc-key-num-bot: #d5d5cf;
+  --calc-key-num-text: #15171a;
+  --calc-key-num-edge: #93948d;
+  --calc-key-op-top: #585c63;
+  --calc-key-op-bot: #41444a;
+  --calc-key-op-text: #f5f5f2;
+  --calc-key-op-edge: #24262a;
+  --calc-key-fn-top: #3d4046;
+  --calc-key-fn-bot: #2b2e33;
+  --calc-key-fn-text: #f0f0ec;
+  --calc-key-fn-edge: #17191c;
+  --calc-key-ctrl-top: #4c5058;
+  --calc-key-ctrl-bot: #373a40;
+  --calc-key-ctrl-text: #f5f5f2;
+  --calc-key-ctrl-edge: #1b1d21;
+  --calc-key-accent-top: #f29a3d;
+  --calc-key-accent-bot: #d6761b;
+  --calc-key-accent-text: #ffffff;
+  --calc-key-accent-edge: #924c0c;
+  --calc-shift: #f2c230;
+  --calc-alpha: #e2473e;
+  --calc-lcd-bg: #c8d1b4;
+  --calc-lcd-ink: #1b1f16;
+  --calc-dpad-ring: linear-gradient(155deg, #e1e4ea 0%, #aeb3bc 45%, #7f858f 100%);
+  --calc-dpad-center: linear-gradient(155deg, #cfd3da 0%, #9297a1 100%);
+  --calc-dpad-ink: #1c1f24;
+  --calc-brand-accent: #e8892b;
+  --calc-sub-label: #aeb3bc;
+}
+
+.calc-theme-991es {
+  --calc-body: #1c1d20;
+  --calc-body-top: #1a1b1f;
+  --calc-body-bottom: #2c2f35;
+  --calc-faceplate: #3a3d42;
+  --calc-body-rim: rgba(255, 255, 255, 0.16);
+  --calc-bezel: #101215;
+  --calc-key-num-top: #e6e6e1;
+  --calc-key-num-bot: #cbcbc6;
+  --calc-key-num-text: #121417;
+  --calc-key-num-edge: #868782;
+  --calc-key-op-top: #50545b;
+  --calc-key-op-bot: #3a3d43;
+  --calc-key-op-text: #f4f4f0;
+  --calc-key-op-edge: #1d1f23;
+  --calc-key-fn-top: #34373c;
+  --calc-key-fn-bot: #222428;
+  --calc-key-fn-text: #efefe9;
+  --calc-key-fn-edge: #101114;
+  --calc-key-ctrl-top: #43474f;
+  --calc-key-ctrl-bot: #2f3238;
+  --calc-key-ctrl-text: #f4f4f0;
+  --calc-key-ctrl-edge: #141619;
+  --calc-key-accent-top: #ee8d30;
+  --calc-key-accent-bot: #cc6b14;
+  --calc-key-accent-text: #ffffff;
+  --calc-key-accent-edge: #874308;
+  --calc-shift: #f5c838;
+  --calc-alpha: #e8453b;
+  --calc-lcd-bg: #c3ccae;
+  --calc-lcd-ink: #161a12;
+  --calc-dpad-ring: linear-gradient(155deg, #eceff4 0%, #b5bac3 48%, #808690 100%);
+  --calc-dpad-center: linear-gradient(155deg, #d7dbe2 0%, #969ba5 100%);
+  --calc-dpad-ink: #171a1f;
+  --calc-brand-accent: #6da8dc;
+  --calc-sub-label: #bcc1ca;
+}
+
+.calc-theme-991cw {
+  --calc-body: #26282d;
+  --calc-body-top: #30333a;
+  --calc-body-bottom: #1e2025;
+  --calc-body-rim: rgba(255, 255, 255, 0.14);
+  --calc-bezel: #121417;
+  --calc-key-num-top: #f8f9f7;
+  --calc-key-num-bot: #e2e4e1;
+  --calc-key-num-text: #12161b;
+  --calc-key-num-edge: #9da09b;
+  --calc-key-op-top: #484c54;
+  --calc-key-op-bot: #34373e;
+  --calc-key-op-text: #f5f6f4;
+  --calc-key-op-edge: #1a1c20;
+  --calc-key-fn-top: #393d44;
+  --calc-key-fn-bot: #282b31;
+  --calc-key-fn-text: #f1f3f1;
+  --calc-key-fn-edge: #15171b;
+  --calc-key-ctrl-top: #42464f;
+  --calc-key-ctrl-bot: #2f333a;
+  --calc-key-ctrl-text: #f3f5f3;
+  --calc-key-ctrl-edge: #17191e;
+  --calc-key-accent-top: #39bbb3;
+  --calc-key-accent-bot: #24918b;
+  --calc-key-accent-text: #ffffff;
+  --calc-key-accent-edge: #155c58;
+  --calc-shift: #f2c230;
+  --calc-alpha: #e44a40;
+  --calc-lcd-bg: #e4e8e6;
+  --calc-lcd-ink: #10151a;
+  --calc-dpad-ring: linear-gradient(155deg, #434852 0%, #2c3037 55%, #202329 100%);
+  --calc-dpad-center: linear-gradient(155deg, #525864 0%, #373c45 100%);
+  --calc-dpad-ink: #edf0ee;
+  --calc-brand-accent: #2fa7a0;
+  --calc-sub-label: #b4bac2;
+}
+
+@layer components {
+  /* Container query root on the fixed-aspect 380x800 physical calculator body */
+  .calc-device-root {
+    width: 380px;
+    height: 800px;
+    container-type: inline-size;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  /* Sculpted bevelled plastic keycap with subtle concave center dish & expanded hit target */
+  .calc-key {
+    position: relative;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.28);
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    border-right: 1px solid rgba(0, 0, 0, 0.16);
+    transition: transform 42ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 42ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 50ms ease;
+  }
+
+  /* Expanded invisible touch hit area so every key meets comfortable touch target sizing */
+  .calc-key::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    z-index: 1;
+  }
+
+  /* Subtle concave finger dish highlight on top face */
+  .calc-key::before {
+    content: '';
+    position: absolute;
+    inset: 2px 3px 3px 3px;
+    border-radius: inherit;
+    background: radial-gradient(ellipse at 50% 42%, rgba(0, 0, 0, 0.06) 0%, rgba(255, 255, 255, 0.08) 80%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .calc-key[data-pressed="true"],
+  .calc-key:active {
+    transform: translateY(2px);
+    filter: brightness(0.92);
+  }
+
+  /* Flush directional hit quadrant on the metallic REPLAY / OK ring */
+  .dpad-btn {
+    position: absolute;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform 45ms ease, opacity 45ms ease;
+  }
+}
+
+/* ES dot-matrix LCD authentic pixel matrix grid */
+.lcd-dot-matrix {
+  background-image:
+    linear-gradient(to right, rgba(22, 26, 18, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(22, 26, 18, 0.065) 1px, transparent 1px);
+  background-size: 2.5px 2.5px;
+}
+
+/* CW hi-res brighter crisp LCD */
+.lcd-hires {
+  background-image:
+    linear-gradient(to right, rgba(16, 21, 26, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 21, 26, 0.03) 1px, transparent 1px);
+  background-size: 2px 2px;
+}
+
+/* Solar panel strip with silicon cell lines */
+.solar-panel {
+  background: linear-gradient(180deg, #251711 0%, #3d271e 48%, #21140e 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Blinking LCD cursor */
+@keyframes lcd-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.lcd-cursor {
+  animation: lcd-blink 0.9s steps(1, end) infinite;
+}
+
+/* Hide horizontal scrollbar on compact scrollable toolbar */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

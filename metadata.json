@@ -1,0 +1,8 @@
+{
+  "name": "SCI-CALC Scientific Simulator",
+  "description": "Pixel-faithful scientific calculator simulator featuring SCI-CALC 82 (ES), SCI-CALC 991 (ES+), and SCI-CALC CW (ClassWiz) with Natural Textbook Display, exact surds/fractions, Web Audio key clicks, and full scientific modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
