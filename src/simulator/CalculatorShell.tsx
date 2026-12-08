@@ -14,6 +14,7 @@ interface CalculatorShellProps {
   onKeyPress: (key: KeySpec) => void;
   onNavPress: (dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'OK') => void;
   onHoverKey?: (key: KeySpec | null) => void;
+  onBrandClick?: () => void;
 }
 
 /**
@@ -31,6 +32,7 @@ export const CalculatorShell: React.FC<CalculatorShellProps> = ({
   onKeyPress,
   onNavPress,
   onHoverKey,
+  onBrandClick,
 }) => {
   const bundle = MODEL_REGISTRY[state.model];
   const hw = bundle.hardware;
@@ -60,7 +62,14 @@ export const CalculatorShell: React.FC<CalculatorShellProps> = ({
         className="flex items-center justify-between gap-2 px-1 shrink-0"
         style={{ height: '36px', marginBottom: '8px' }}
       >
-        <div className="flex flex-col justify-center">
+        <button
+          type="button"
+          data-calc-brand-switcher="true"
+          onClick={onBrandClick}
+          title="Change calculator model"
+          aria-label={`Current calculator ${hw.brandName} ${hw.modelCode}. Tap to change calculator model`}
+          className="flex flex-col justify-center text-left rounded-md px-1 -mx-1 py-0.5 hover:bg-white/8 active:bg-white/12 transition-colors cursor-pointer"
+        >
           <div className="flex items-baseline gap-1.5">
             <span
               className="font-bold tracking-wider text-slate-100 leading-none"
@@ -81,7 +90,7 @@ export const CalculatorShell: React.FC<CalculatorShellProps> = ({
           >
             {hw.subtitle}
           </span>
-        </div>
+        </button>
 
         {hw.hasSolar ? (
           <div

@@ -71,7 +71,12 @@ export interface CalculatorState {
   tableStep: number;
   statusToast?: string;
   cwUi?: CWUiState;
+  modeKeyEvent?: { action: string; nonce: number };
 }
+
+const FULL_PANEL_MODES = new Set<CalcMode>([
+  'STAT', 'TABLE', 'EQN', 'MATRIX', 'VECTOR', 'DIST', 'SPREADSHEET', 'INEQ', 'RATIO', 'MATHBOX', 'PERIODIC',
+]);
 
 export const DEFAULT_SETUP: SetupConfig = {
   ioFormat: 'MthIO',
@@ -193,6 +198,7 @@ export function saveModelState(state: CalculatorState) {
       error: null,
       shift: false,
       alpha: false,
+      modeKeyEvent: undefined,
     };
     localStorage.setItem(STORAGE_PREFIX + state.model, JSON.stringify(serializable));
   } catch {
@@ -282,6 +288,7 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
 
   // Handle AC anytime
   if (rawAction === 'AC') {
+    const nextNonce = (s.modeKeyEvent?.nonce ?? 0) + 1;
     return {
       ...s,
       expr: [],
@@ -293,6 +300,7 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
       engShift: 0,
       historyIndex: -1,
       menu: null,
+      modeKeyEvent: !s.menu && FULL_PANEL_MODES.has(s.mode) ? { action: 'AC', nonce: nextNonce } : s.modeKeyEvent,
     };
   }
 
@@ -421,26 +429,70 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
     // Also allow closing menu on AC or non-var
   }
 
-  // Handle MODE numbered selection via physical keypad
-  if (s.menu?.type === 'MODE' && rawAction.startsWith('CHAR:')) {
-    const num = Number(rawAction.slice(5));
+  // Handle MODE numbered selection + D-pad cursor navigation via physical keypad
+  if (s.menu?.type === 'MODE') {
     const bundle = MODEL_REGISTRY[s.model];
-    const target = bundle.modes.find((m) => m.index === num);
-    if (target) {
-      const nextSetup =
-        target.id === 'STAT' && (s.model === '82es' || s.model === '991es')
-          ? { ...s.setup, ioFormat: 'LineIO' as const }
-          : s.setup;
-      return {
-        ...s,
-        mode: target.id,
-        setup: nextSetup,
-        menu: null,
-        expr: [],
-        cursor: { path: [], offset: 0 },
-        result: null,
-        error: null,
-      };
+    const count = bundle.modes.length;
+    const curSel = Math.min(count - 1, Math.max(0, s.menu.selectedIndex ?? Math.max(0, bundle.modes.findIndex((m) => m.id === s.mode))));
+    if (rawAction.startsWith('CHAR:')) {
+      const num = Number(rawAction.slice(5));
+      const target = bundle.modes.find((m) => m.index === num);
+      if (target) {
+        const nextSetup =
+          target.id === 'STAT' && (s.model === '82es' || s.model === '991es')
+            ? { ...s.setup, ioFormat: 'LineIO' as const }
+            : s.setup;
+        return {
+          ...s,
+          mode: target.id,
+          setup: nextSetup,
+          menu: null,
+          expr: [],
+          cursor: { path: [], offset: 0 },
+          result: null,
+          error: null,
+        };
+      }
+      return s;
+    }
+    if (rawAction === 'NAV:RIGHT') {
+      return { ...s, menu: { ...s.menu, selectedIndex: (curSel + 1) % count } };
+    }
+    if (rawAction === 'NAV:LEFT') {
+      return { ...s, menu: { ...s.menu, selectedIndex: (curSel - 1 + count) % count } };
+    }
+    if (rawAction === 'NAV:DOWN') {
+      const cols = count <= 3 ? 1 : 2;
+      return { ...s, menu: { ...s.menu, selectedIndex: (curSel + cols) % count } };
+    }
+    if (rawAction === 'NAV:UP') {
+      const cols = count <= 3 ? 1 : 2;
+      return { ...s, menu: { ...s.menu, selectedIndex: (curSel - cols + count) % count } };
+    }
+    if (rawAction === 'EVAL' || rawAction === 'NAV:OK') {
+      const target = bundle.modes[curSel];
+      if (target) {
+        const nextSetup =
+          target.id === 'STAT' && (s.model === '82es' || s.model === '991es')
+            ? { ...s.setup, ioFormat: 'LineIO' as const }
+            : s.setup;
+        return {
+          ...s,
+          mode: target.id,
+          setup: nextSetup,
+          menu: null,
+          expr: [],
+          cursor: { path: [], offset: 0 },
+          result: null,
+          error: null,
+        };
+      }
+    }
+    if (rawAction === 'DEL') {
+      return { ...s, menu: null };
+    }
+    if (rawAction !== 'MENU:MODE' && !rawAction.startsWith('MENU:') && !rawAction.startsWith('MODE:')) {
+      return s;
     }
   }
 
@@ -605,24 +657,43 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
     if (d === '6') return reduceCalculatorAction({ ...s, menu: null }, 'FUNC:Neg');
   }
 
-  // Handle 2-digit keypad code entry (01–40 on ES, 01–47 on CW) inside CONST / CONV menus
-  if ((s.menu?.type === 'CONST' || s.menu?.type === 'CONV') && rawAction.startsWith('CHAR:')) {
-    const ch = rawAction.slice(5);
-    if (/^[0-9]$/.test(ch)) {
-      const nextBuf = ((s.menu.codeBuffer ?? '') + ch).slice(-2);
-      if (nextBuf.length === 2) {
-        const prefix = s.menu.type === 'CONST' ? 'INSERT_CONST:' : 'INSERT_CONV:';
-        const modelConsts = getScientificConstants(s.model);
-        const valid =
-          s.menu.type === 'CONST'
-            ? modelConsts.some((c) => c.code === nextBuf)
-            : UNIT_CONVERSIONS.some((c) => c.code === nextBuf);
-        if (valid) {
-          return reduceCalculatorAction({ ...s, menu: null }, `${prefix}${nextBuf}`);
-        }
-        return { ...s, menu: { ...s.menu, codeBuffer: '' }, statusToast: `Code ${nextBuf} invalid` };
+  // Handle 2-digit keypad code entry (01–40 on ES, 01–47 on CW) & pagination inside CONST / CONV menus
+  if (s.menu?.type === 'CONST' || s.menu?.type === 'CONV') {
+    const total = s.menu.type === 'CONST' ? getScientificConstants(s.model).length : UNIT_CONVERSIONS.length;
+    const perPage = 8;
+    const pageCount = Math.max(1, Math.ceil(total / perPage));
+    const curPage = s.menu.page ?? 0;
+    if (rawAction === 'NAV:DOWN' || rawAction === 'NAV:RIGHT') {
+      return { ...s, menu: { ...s.menu, page: (curPage + 1) % pageCount } };
+    }
+    if (rawAction === 'NAV:UP' || rawAction === 'NAV:LEFT') {
+      return { ...s, menu: { ...s.menu, page: (curPage - 1 + pageCount) % pageCount } };
+    }
+    if (rawAction === 'DEL') {
+      if (s.menu.codeBuffer) {
+        return { ...s, menu: { ...s.menu, codeBuffer: s.menu.codeBuffer.slice(0, -1) } };
       }
-      return { ...s, menu: { ...s.menu, codeBuffer: nextBuf } };
+      return { ...s, menu: null };
+    }
+    if (rawAction.startsWith('CHAR:')) {
+      const ch = rawAction.slice(5);
+      if (/^[0-9]$/.test(ch)) {
+        const nextBuf = ((s.menu.codeBuffer ?? '') + ch).slice(-2);
+        if (nextBuf.length === 2) {
+          const prefix = s.menu.type === 'CONST' ? 'INSERT_CONST:' : 'INSERT_CONV:';
+          const modelConsts = getScientificConstants(s.model);
+          const valid =
+            s.menu.type === 'CONST'
+              ? modelConsts.some((c) => c.code === nextBuf)
+              : UNIT_CONVERSIONS.some((c) => c.code === nextBuf);
+          if (valid) {
+            return reduceCalculatorAction({ ...s, menu: null }, `${prefix}${nextBuf}`);
+          }
+          return { ...s, menu: { ...s.menu, codeBuffer: '' }, statusToast: `Code ${nextBuf} invalid` };
+        }
+        return { ...s, menu: { ...s.menu, codeBuffer: nextBuf } };
+      }
+      return s;
     }
   }
 
@@ -654,9 +725,11 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
   // Open menus
   if (rawAction.startsWith('MENU:')) {
     const mType = rawAction.slice(5) as MenuOverlay['type'];
+    const bundle = MODEL_REGISTRY[s.model];
+    const modeIdx = mType === 'MODE' ? Math.max(0, bundle.modes.findIndex((m) => m.id === s.mode)) : 0;
     return {
       ...s,
-      menu: s.menu?.type === mType ? null : { type: mType, page: 0, selectedIndex: 0, codeBuffer: '' },
+      menu: s.menu?.type === mType ? null : { type: mType, page: 0, selectedIndex: modeIdx, codeBuffer: '' },
     };
   }
 
@@ -711,6 +784,20 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
       error: null,
       menu: null,
     };
+  }
+
+  // Forward physical keypad presses into interactive full-panel LCD modes (non-touch hardware operation)
+  if (!s.menu && FULL_PANEL_MODES.has(s.mode)) {
+    const nextEvent = { action: rawAction, nonce: (s.modeKeyEvent?.nonce ?? 0) + 1 };
+    if (s.mode !== 'TABLE') {
+      return { ...s, modeKeyEvent: nextEvent };
+    }
+    // In TABLE mode, also allow expression editing actions to update state.expr (matches manual & unit tests)
+    if (rawAction === 'EVAL' || rawAction === 'EVAL_APPROX' || rawAction === 'NAV:OK' || rawAction === 'NAV:UP' || rawAction === 'NAV:DOWN') {
+      return { ...s, modeKeyEvent: nextEvent };
+    }
+    // Attach event and fall through to update s.expr/s.cursor for f(X) input
+    s.modeKeyEvent = nextEvent;
   }
 
   // Toggle INS overwrite mode

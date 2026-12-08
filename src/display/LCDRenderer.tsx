@@ -12,6 +12,11 @@ interface LCDRendererProps {
   onAction: (action: string) => void;
 }
 
+/**
+ * Hardware LCD Glass container.
+ * Strictly non-touch / non-interactive (`pointer-events-none select-none`) just like a real
+ * physical scientific calculator screen — all interaction flows through the physical keypad.
+ */
 export const LCDRenderer: React.FC<LCDRendererProps> = ({
   state,
   cursorBlinkMs,
@@ -27,7 +32,7 @@ export const LCDRenderer: React.FC<LCDRendererProps> = ({
 
   return (
     <div
-      className="relative rounded-[10px] p-[6px] shrink-0"
+      className="relative rounded-[10px] p-[6px] shrink-0 pointer-events-none select-none"
       style={{
         height: `${bundle.display.bezelHeightPx}px`,
         backgroundColor: 'var(--calc-bezel)',

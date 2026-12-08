@@ -23,7 +23,7 @@ import {
 import { MODEL_REGISTRY, type KeySpec } from './models/registry';
 import { soundEngine } from './audio/soundEngine';
 import { CalculatorShell } from './simulator/CalculatorShell';
-import { ModelSelector } from './simulator/ModelSelector';
+import { ModelPickerModal, ModelSelector } from './simulator/ModelSelector';
 import { powerOff, powerOn } from './simulator/PowerController';
 import { mapKeyboardEvent, resolvePhysicalKeyAction } from './interaction/KeyDispatcher';
 import {
@@ -67,6 +67,8 @@ export default function App() {
   const [viewport, setViewport] = useState<ViewportMetrics>(readViewport);
   const [deskDark, setDeskDark] = useState(true);
   const [zoom, setZoom] = useState(100);
+  const [zoomBarOpen, setZoomBarOpen] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [helpMode, setHelpMode] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<KeySpec | null>(null);
   const [pressedKeyId, setPressedKeyId] = useState<string | null>(null);
@@ -80,8 +82,6 @@ export default function App() {
   const [hapticsOn, setHapticsOn] = useState(initialAudio.hapticsEnabled);
 
   const pressTimerRef = useRef<number | null>(null);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const currentState = states[activeModel];
   const activeBundle = MODEL_REGISTRY[activeModel];
 
@@ -95,18 +95,6 @@ export default function App() {
       window.removeEventListener('orientationchange', update);
       window.visualViewport?.removeEventListener('resize', update);
     };
-  }, []);
-
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setStageSize({ w: entry.contentRect.width, h: entry.contentRect.height });
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -232,40 +220,43 @@ export default function App() {
     soundEngine.updatePrefs({ hapticsEnabled: next });
   };
 
-  // Fixed-design-size scale-to-fit engine
+  // Fixed-design-size scale-to-fit engine with universal user zoom (60%–150%)
   const designW = activeBundle.hardware.designWidth;
   const designH = activeBundle.hardware.designHeight;
   const isCompactLandscape = viewport.width > viewport.height && viewport.height < 560;
   const isPhonePortrait = viewport.width <= 540 && !isCompactLandscape;
+  const isMobileHeader = viewport.width < 640 && !isCompactLandscape;
   const isDesktop = viewport.width >= 1024 && !isCompactLandscape;
 
   const toolbarThickness = isCompactLandscape ? 54 : 44;
-  const availW = stageSize.w > 0 ? stageSize.w : isCompactLandscape ? viewport.width - toolbarThickness : viewport.width;
-  const availH = stageSize.h > 0 ? stageSize.h : isCompactLandscape ? viewport.height : viewport.height - toolbarThickness;
+  const availW = isCompactLandscape ? viewport.width - toolbarThickness : viewport.width;
+  const availH = isCompactLandscape ? viewport.height : viewport.height - toolbarThickness;
 
   const padX = isPhonePortrait || isCompactLandscape ? 16 : 24;
   const padY = isPhonePortrait || isCompactLandscape ? 12 : 20;
   const usableW = Math.max(120, availW - padX);
   const usableH = Math.max(180, availH - padY);
 
-  let targetScale: number;
+  let baseScale: number;
   if (isPhonePortrait || isCompactLandscape) {
-    targetScale = Math.min(usableW / designW, usableH / designH);
+    baseScale = Math.min(usableW / designW, usableH / designH);
   } else if (isDesktop) {
     const pcTargetH = Math.min(viewport.height * 0.92, 820, usableH);
-    const baseScale = Math.min(usableW / designW, pcTargetH / designH);
-    const maxAllowed = Math.min(usableW / designW, usableH / designH);
-    targetScale = zoom <= 100 ? baseScale * (zoom / 100) : Math.min(baseScale * (zoom / 100), maxAllowed);
+    baseScale = Math.min(usableW / designW, pcTargetH / designH);
   } else {
-    targetScale = Math.min(Math.min(usableW, 456) / designW, Math.min(usableH, 940) / designH);
+    baseScale = Math.min(Math.min(usableW, 456) / designW, Math.min(usableH, 940) / designH);
   }
 
+  const targetScale = baseScale * (zoom / 100);
   const scaledW = Math.floor(designW * targetScale);
   const scaledH = Math.floor(designH * targetScale);
+  const needsScroll = scaledW > availW - 4 || scaledH > availH - 4;
 
   return (
     <div
-      className={`h-[100dvh] w-full overflow-hidden flex ${
+      className={`min-h-[100dvh] w-full flex ${
+        needsScroll ? '' : 'h-[100dvh] overflow-hidden'
+      } ${
         isCompactLandscape ? 'flex-row' : 'flex-col'
       } bg-[#e9edf2] dark:bg-[#111317] text-slate-900 dark:text-slate-100 transition-colors duration-200`}
       style={{
@@ -275,45 +266,73 @@ export default function App() {
         paddingRight: 'env(safe-area-inset-right, 0px)',
       }}
     >
-      {/* EXTERNAL COMPACT TOOLBAR (44px Top Bar or 54px Side Rail in Phone Landscape) */}
+      {/* EXTERNAL COMPACT TOOLBAR (Sticky 44px Top Bar or 54px Side Rail in Phone Landscape) */}
       <header
-        className={`shrink-0 z-30 border-slate-300/80 dark:border-white/10 bg-white/92 dark:bg-[#171a20]/95 backdrop-blur-md flex items-center justify-between ${
+        className={`shrink-0 sticky top-0 left-0 z-30 border-slate-300/80 dark:border-white/10 bg-white/92 dark:bg-[#171a20]/95 backdrop-blur-md flex items-center justify-between ${
           isCompactLandscape
-            ? 'w-[54px] h-full flex-col py-2 px-1 border-r gap-2'
+            ? 'w-[54px] h-[100dvh] flex-col py-2 px-1 border-r gap-2'
             : 'h-[44px] w-full flex-row px-2.5 sm:px-4 border-b gap-2'
         }`}
       >
-        <ModelSelector activeModel={activeModel} vertical={isCompactLandscape} onSelect={switchModel} />
+        <ModelSelector
+          activeModel={activeModel}
+          vertical={isCompactLandscape}
+          mobileDropdown={isMobileHeader}
+          onSelect={switchModel}
+          onOpenMobileMenu={() => setModelPickerOpen(true)}
+        />
 
         <div
           className={`flex items-center shrink-0 ${
             isCompactLandscape ? 'flex-col gap-1' : 'flex-row gap-1 sm:gap-1.5'
           }`}
         >
-          {isDesktop && (
+          {/* Zoom Controls: inline (- 100% +) on tablet/desktop, compact toggle on mobile */}
+          {!isMobileHeader && !isCompactLandscape ? (
             <div className="flex items-center gap-0.5 mr-1 pr-1.5 border-r border-slate-300 dark:border-white/10">
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.max(50, z - 10))}
+                onClick={() => setZoom((z) => Math.max(60, z - 10))}
                 aria-label="Zoom out"
-                title="Zoom out (50–150%)"
-                className="w-7 h-7 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/10"
+                title="Zoom out (60–150%)"
+                className="w-7 h-7 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/10 cursor-pointer"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="font-mono tabular-nums text-[11px] w-9 text-center text-slate-600 dark:text-slate-300">
+              <button
+                type="button"
+                onClick={() => setZoom(100)}
+                aria-label={`Current zoom ${zoom}%. Tap to reset to 100%`}
+                title="Reset zoom to 100%"
+                className="font-mono tabular-nums text-[11px] w-10 h-7 rounded-md flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-white/10 cursor-pointer"
+              >
                 {zoom}%
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(150, z + 10))}
                 aria-label="Zoom in"
-                title="Zoom in (50–150%)"
-                className="w-7 h-7 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/10"
+                title="Zoom in (60–150%)"
+                className="w-7 h-7 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/10 cursor-pointer"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
             </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setZoomBarOpen((o) => !o)}
+              aria-label="Toggle zoom controls"
+              title="Zoom calculator (60–150%)"
+              className={`h-8 rounded-md flex items-center justify-center gap-1 px-1.5 text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${
+                zoomBarOpen || zoom !== 100
+                  ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/10'
+              }`}
+            >
+              <ZoomIn className="w-3.5 h-3.5 shrink-0" />
+              {!isCompactLandscape && <span>{zoom}%</span>}
+            </button>
           )}
 
           <button
@@ -398,17 +417,66 @@ export default function App() {
         </div>
       </header>
 
-      {/* DEVICE STAGE — Physical Calculator sits directly on desk, zero outer frame, zero scroll */}
+      {/* DEVICE STAGE — Physical Calculator sits directly on desk; full-screen scrolls naturally if zoomed/overflowing */}
       <main
-        ref={stageRef}
-        className="flex-1 relative flex items-center justify-center min-w-0 min-h-0 overflow-hidden"
+        className={`flex-1 relative flex min-w-0 ${
+          needsScroll ? 'p-4' : 'min-h-0 items-center justify-center overflow-hidden'
+        }`}
       >
+        {/* Floating Mobile Zoom Control Bar */}
+        {zoomBarOpen && (isMobileHeader || isCompactLandscape) && (
+          <div className="fixed top-[52px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white/95 dark:bg-[#191c22]/95 backdrop-blur-md px-3 py-2 shadow-xl max-w-[94vw]">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(60, z - 10))}
+              aria-label="Zoom out"
+              className="w-7 h-7 rounded-md flex items-center justify-center bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="range"
+              min={60}
+              max={150}
+              step={5}
+              value={zoom}
+              onChange={(e) => setZoom(parseInt(e.target.value, 10))}
+              aria-label="Calculator zoom level"
+              className="w-28 accent-amber-500 cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(150, z + 10))}
+              aria-label="Zoom in"
+              className="w-7 h-7 rounded-md flex items-center justify-center bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(100)}
+              className="px-2 py-1 rounded-md text-[11px] font-mono font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 cursor-pointer"
+            >
+              {zoom}%
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomBarOpen(false)}
+              aria-label="Close zoom controls"
+              className="w-6 h-6 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         <div
           style={{
             width: `${scaledW}px`,
             height: `${scaledH}px`,
             position: 'relative',
             flexShrink: 0,
+            margin: needsScroll ? 'auto' : undefined,
           }}
         >
           <div
@@ -429,6 +497,10 @@ export default function App() {
               onKeyPress={handleKeyPress}
               onNavPress={handleNavPress}
               onHoverKey={setHoveredKey}
+              onBrandClick={() => {
+                soundEngine.play('modifier');
+                setModelPickerOpen(true);
+              }}
             />
           </div>
         </div>
@@ -508,6 +580,53 @@ export default function App() {
               >
                 Haptics {hapticsOn ? 'ON' : 'OFF'}
               </button>
+            </div>
+
+            {/* Zoom Level */}
+            <div className="border-b border-slate-200 dark:border-white/10 pb-3 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <ZoomIn className="w-3.5 h-3.5" />
+                  <span>Display Zoom ({zoom}%)</span>
+                </span>
+                {zoom !== 100 && (
+                  <button
+                    type="button"
+                    onClick={() => setZoom(100)}
+                    className="text-[11px] text-amber-500 hover:underline cursor-pointer"
+                  >
+                    Reset 100%
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(60, z - 10))}
+                  aria-label="Zoom out"
+                  className="w-7 h-7 rounded-md flex items-center justify-center border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <input
+                  type="range"
+                  min={60}
+                  max={150}
+                  step={5}
+                  value={zoom}
+                  onChange={(e) => setZoom(parseInt(e.target.value, 10))}
+                  aria-label="Calculator zoom slider"
+                  className="flex-1 accent-amber-500 cursor-pointer"
+                />
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(150, z + 10))}
+                  aria-label="Zoom in"
+                  className="w-7 h-7 rounded-md flex items-center justify-center border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {/* Configurable Simulator Timing Settings */}
@@ -660,6 +779,13 @@ export default function App() {
           </aside>
         </div>
       )}
+
+      <ModelPickerModal
+        open={modelPickerOpen}
+        activeModel={activeModel}
+        onSelect={switchModel}
+        onClose={() => setModelPickerOpen(false)}
+      />
 
       <OfflineIndicator />
     </div>

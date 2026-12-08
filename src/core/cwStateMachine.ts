@@ -926,7 +926,12 @@ export function reduceCWAction(
 
   // BACK key unwinding
   if (action === 'CW_BACK') {
-    if (!state.menu) return state;
+    if (!state.menu) {
+      return {
+        ...state,
+        modeKeyEvent: { action: 'CW_BACK', nonce: (state.modeKeyEvent?.nonce ?? 0) + 1 },
+      };
+    }
     if (state.menu.type === 'CW_SETTINGS') {
       const screen = getCWSettingsScreen(state, ui.settingsPath);
       if (screen.parentPath) {
