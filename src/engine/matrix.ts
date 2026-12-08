@@ -2,6 +2,7 @@ export {
   matAdd,
   matSub,
   matMul,
+  matScale,
   matTranspose,
   matDet,
   matInverse,

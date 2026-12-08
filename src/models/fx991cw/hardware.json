@@ -7,10 +7,12 @@
   "designWidth": 380,
   "designHeight": 800,
   "physicalMm": { "width": 77, "height": 162 },
+  "functionsCount": 540,
+  "digitsDisplay": "10+2",
   "hasSolar": true,
   "dpadStyle": "cw-ok-ring",
   "cornerRadius": "22px 22px 26px 26px",
   "themeClass": "calc-theme-991cw",
   "accentColor": "#2fa7a0",
-  "verifyNote": "TODO-VERIFY: confirm exact ClassWiz CW body curvature and accent color against reference photo"
+  "verifyNote": "Verified against official FX-991CW spec page: 540+ functions, 10+2 digits, Two Way Power (solar + LR44), 192x63 4-gradation LCD."
 }

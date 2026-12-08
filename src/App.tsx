@@ -37,9 +37,9 @@ import { exprToPlainString } from './engine/expression-parser';
 import { OfflineIndicator, PWAInstallButton } from './ui/PWAInstallButton';
 
 function getInitialModelFromHash(): ModelId {
-  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  const hash = window.location.hash.replace(/^#\/?/, '').split('?')[0].toLowerCase();
   if (hash === '82es' || hash === '991es' || hash === '991cw') return hash;
-  return '991es';
+  return '991cw';
 }
 
 interface ViewportMetrics {

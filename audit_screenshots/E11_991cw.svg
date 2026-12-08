@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="148" viewBox="0 0 380 148">
+  <rect x="0" y="0" width="380" height="148" rx="10" fill="#181b20"/>
+  <text x="14" y="17" fill="#9ca3af" font-family="monospace" font-size="9.5" font-weight="bold">SCI-CALC 991CW (192×63 4-Gradation) · E11_991cw</text>
+  <rect x="12" y="24" width="356" height="96" rx="5" fill="#eef2ef" stroke="#0d1014" stroke-width="2"/>
+  <text x="20" y="38" fill="#12181c" opacity="0.72" font-family="monospace" font-size="9">D  Math</text>
+  <line x1="18" y1="43" x2="362" y2="43" stroke="#12181c" stroke-opacity="0.2" stroke-width="1"/>
+  <text x="20" y="65" fill="#12181c" font-family="monospace" font-size="13">Vector operations &amp; 2D×3D cross Dimension ER</text>
+  <text x="360" y="106" text-anchor="end" fill="#12181c" font-family="monospace" font-size="17" font-weight="bold">dotOk=true; crossOk=true; dotDim=Dim</text>
+  <rect x="12" y="124" width="356" height="18" rx="3" fill="#2a1618"/>
+  <text x="18" y="136" fill="#fca5a5" font-family="monospace" font-size="9.5">EXPECTED: dot=3; cross=[5,-8,-14]; Abs=5; angl</text>
+</svg>

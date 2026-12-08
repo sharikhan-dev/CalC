@@ -29,6 +29,11 @@ All behaviors, key legends, menu orderings, and display details below are marked
 - [ ] `TODO-VERIFY`: Exact CODATA revision year for all 40 scientific constant values (`constants.ts` uses modern CODATA 2018 values).
 
 ### `fx991cw` (SCI-CALC 991CW ClassWiz)
-- [ ] `TODO-VERIFY`: Exact ClassWiz HOME app icon grid ordering and complete list of apps (confirm whether Periodic Table is present on standard FX-991CW or region-specific variant).
-- [ ] `TODO-VERIFY`: Exact keycap labels and SHIFT secondary labels for `HOME`, `SETTINGS`, `CATALOG`, `TOOLS`, `FORMAT`, `VARIABLE`, `x`, `EXE`, `⌫`, and `OK` D-pad.
-- [ ] `TODO-VERIFY`: Exact `CATALOG` and `SETTINGS` hierarchical menu trees and QR payload format.
+- [x] **Verified (Official Spec Page & Manual)**: 540+ functions, high-resolution **192 × 63** 4-gradation greyscale Natural Textbook Display, 10+2 digits, Solar + Battery (LR44) with solar panel above LCD, non-programmable, non-graphing.
+- [x] **Verified (Official Manual — HOME Apps)**: Exact **13 apps** in the FX-991CW HOME app launcher: `Calculate`, `Statistics`, `Distribution`, `Spreadsheet` (5 cols A–E × 45 rows, 1,700-byte limit), `Table`, `Equation` (2–4 unknowns / deg 2–4), `Inequality` (deg 2–4), `Complex`, `Base-N`, `Matrix` (up to 4×4, MatA–MatD), `Vector` (VctA–VctD), `Ratio`, and `Math Box` (Dice Roll 1–3 dice, Coin Toss 1–3 coins). Periodic Table and standalone Verify apps are NOT in the FX-991CW HOME launcher.
+- [x] **Verified (Official Manual — SETTINGS & I/O Formats)**: Top-level SETTINGS hierarchy = `Calc Settings`, `System Settings`, `Reset`, `Get Started`. Input/Output formats in `Calc Settings -> Input/Output` = `MathI/MathO`, `MathI/DecimalO`, `LineI/LineO`, `LineI/DecimalO`.
+- [x] **Verified (Official Manual — Error Wording)**: `Syntax ERROR`, `Math ERROR`, `Stack ERROR`, `Argument ERROR`, `Dimension ERROR`, `Variable ERROR`, `Cannot Solve` (differs from ES `Can't Solve`), `Time Out`, `Range ERROR`, `Circular ERROR`, `Memory ERROR`.
+- [ ] `TODO-VERIFY`: Exact physical dark-graphite body, white keycap, and teal `DEL`/`AC` plastic hex shades against physical hardware photos.
+- [ ] `TODO-VERIFY`: Exact secondary SHIFT legends and presence/placement of an `ALPHA` modifier key on the FX-991CW keypad (`K_ALPHA` and unconfirmed SHIFT legends are flagged `todoVerify: true` in `src/models/fx991cw/keypad.json`).
+- [ ] `TODO-VERIFY`: Additional Math Box sub-modules (Number Line / Circle) available on later regional ClassWiz CW firmware revisions and exact Casio QR binary payload format (currently implemented as a shareable `#/991cw?...` link).
+

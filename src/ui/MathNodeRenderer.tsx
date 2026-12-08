@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CursorPos, ExactResult, ExprNode, SetupConfig, SlotStep } from '../core/types';
-import { formatBaseN, formatDecimalValue, formatDMS } from '../engine/formatter';
+import { formatBaseN, formatComplexText, formatDecimalValue, formatDMS } from '../engine/formatter';
 
 interface ExprProps {
   nodes: ExprNode[];
@@ -311,32 +311,7 @@ export const ExactResultRenderer: React.FC<ResultRendererProps> = ({
 
   if (result.kind === 'complex' && result.complex) {
     const { re, im } = result.complex;
-    if (setup.complexOutput === 'r<theta') {
-      const r = Math.hypot(re, im);
-      let theta = Math.atan2(im, re);
-      if (setup.angleUnit === 'DEG') theta = (theta * 180) / Math.PI;
-      else if (setup.angleUnit === 'GRA') theta = (theta * 200) / Math.PI;
-      const rf = formatDecimalValue(r, setup);
-      const tf = formatDecimalValue(theta, setup);
-      return (
-        <span>
-          {rf.mantissa}∠{tf.mantissa}
-        </span>
-      );
-    }
-    const rClean = Math.abs(re) < 1e-12 ? 0 : re;
-    const iClean = Math.abs(im) < 1e-12 ? 0 : im;
-    const rStr = formatDecimalValue(rClean, setup).mantissa;
-    const iStr = formatDecimalValue(Math.abs(iClean), setup).mantissa;
-    if (iClean === 0) return <span>{rStr}</span>;
-    if (rClean === 0) return <span>{iClean < 0 ? '−' : ''}{Math.abs(iClean) === 1 ? '' : iStr}i</span>;
-    return (
-      <span>
-        {rStr}
-        {iClean < 0 ? '−' : '+'}
-        {Math.abs(iClean) === 1 ? '' : iStr}i
-      </span>
-    );
+    return <span>{formatComplexText(re, im, setup, forceDecimal)}</span>;
   }
 
   // Exact Fraction 2D display

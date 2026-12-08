@@ -23,7 +23,7 @@ import { MODEL_REGISTRY, type KeySpec } from '../../src/models/registry';
 import { resolvePhysicalKeyAction } from '../../src/interaction/KeyDispatcher';
 import { computeIndicators } from '../../src/display/IndicatorManager';
 import { evaluateToVal, formatDMS, formatExactText } from '../../src/engine/math-evaluator';
-import { SCIENTIFIC_CONSTANTS, UNIT_CONVERSIONS } from '../../src/engine/constants';
+import { getScientificConstants, UNIT_CONVERSIONS } from '../../src/engine/constants';
 import { computeStatistics, estimateYHat } from '../../src/engine/statistics';
 import { solveLinearSystem, solvePolynomial } from '../../src/modules/equation';
 import {
@@ -122,7 +122,7 @@ test('Hardware & Registry: 417 functions, solar panel, 8 modes in exact manual o
       '8:VECTOR',
     ]
   );
-  assert.equal(SCIENTIFIC_CONSTANTS.length, 40, 'Official 991ES manual lists 40 scientific constants');
+  assert.equal(getScientificConstants('991es').length, 40, 'Official 991ES manual lists 40 scientific constants');
   assert.equal(UNIT_CONVERSIONS.length, 40, 'Official 991ES manual lists 40 metric conversions');
 });
 

@@ -25,40 +25,70 @@ export interface StatSummary {
   regR?: number;
 }
 
-function medianOfSorted(arr: number[]): number {
-  const n = arr.length;
-  if (n === 0) return 0;
-  const mid = Math.floor(n / 2);
-  return n % 2 === 1 ? arr[mid] : (arr[mid - 1] + arr[mid]) / 2;
+/**
+ * Exact O(k) weighted order statistic (1-indexed rank in [1, totalWeight]) on sorted (val, freq) pairs.
+ * Eliminates the 1000-row expansion cap and works accurately for arbitrary large integer frequencies.
+ */
+function weightedValueAt(sorted: { x: number; freq: number }[], rank1Based: number): number {
+  let acc = 0;
+  for (const item of sorted) {
+    acc += item.freq;
+    if (acc >= rank1Based) return item.x;
+  }
+  return sorted[sorted.length - 1].x;
+}
+
+function weightedMedianInSlice(
+  sorted: { x: number; freq: number }[],
+  startRank1: number,
+  endRank1: number
+): number {
+  const len = endRank1 - startRank1 + 1;
+  if (len <= 0) return sorted[0].x;
+  if (len % 2 === 1) {
+    return weightedValueAt(sorted, startRank1 + Math.floor(len / 2));
+  }
+  const r1 = startRank1 + len / 2 - 1;
+  const r2 = r1 + 1;
+  return (weightedValueAt(sorted, r1) + weightedValueAt(sorted, r2)) / 2;
 }
 
 export function computeStatistics(rows: StatRow[], statType: StatType): StatSummary | null {
-  const valid = rows.filter((r) => Number.isFinite(r.x) && r.freq > 0);
+  const valid = rows.filter((r) => Number.isFinite(r.x) && Number.isFinite(r.freq) && r.freq > 0);
   if (valid.length === 0) return null;
 
   let n = 0;
   let sumX = 0;
   let sumX2 = 0;
-  const expandedX: number[] = [];
 
   for (const r of valid) {
     n += r.freq;
     sumX += r.x * r.freq;
     sumX2 += r.x * r.x * r.freq;
-    const count = Math.min(Math.round(r.freq), 1000);
-    for (let k = 0; k < count; k++) expandedX.push(r.x);
   }
-  if (n === 0) return null;
+  if (n <= 0) return null;
 
-  expandedX.sort((a, b) => a - b);
+  // Numerically stable two-pass centered variance (avoids catastrophic cancellation for large means)
   const meanX = sumX / n;
-  const varPopX = Math.max(0, sumX2 / n - meanX * meanX);
+  let ssX = 0;
+  for (const r of valid) {
+    const dx = r.x - meanX;
+    ssX += r.freq * dx * dx;
+  }
+  const varPopX = Math.max(0, ssX / n);
   const sigmaX = Math.sqrt(varPopX);
-  const sX = n > 1 ? Math.sqrt((varPopX * n) / (n - 1)) : 0;
+  const sX = n > 1 ? Math.sqrt(ssX / (n - 1)) : 0;
 
-  const mid = Math.floor(expandedX.length / 2);
-  const lowerHalf = expandedX.slice(0, mid);
-  const upperHalf = expandedX.length % 2 === 0 ? expandedX.slice(mid) : expandedX.slice(mid + 1);
+  // Weighted exact quartiles (Casio inclusive/exclusive split on integer total N)
+  const sorted = valid
+    .map((r) => ({ x: r.x, freq: r.freq }))
+    .sort((a, b) => a.x - b.x);
+  const totalCount = Math.round(n);
+  const half = Math.floor(totalCount / 2);
+  const med = weightedMedianInSlice(sorted, 1, totalCount);
+  const q1 = half >= 1 ? weightedMedianInSlice(sorted, 1, half) : sorted[0].x;
+  const upperStart = totalCount % 2 === 0 ? half + 1 : half + 2;
+  const q3 = upperStart <= totalCount ? weightedMedianInSlice(sorted, upperStart, totalCount) : sorted[sorted.length - 1].x;
 
   const summary: StatSummary = {
     n,
@@ -67,11 +97,11 @@ export function computeStatistics(rows: StatRow[], statType: StatType): StatSumm
     meanX,
     sigmaX,
     sX,
-    minX: expandedX[0],
-    q1: medianOfSorted(lowerHalf.length ? lowerHalf : expandedX),
-    med: medianOfSorted(expandedX),
-    q3: medianOfSorted(upperHalf.length ? upperHalf : expandedX),
-    maxX: expandedX[expandedX.length - 1],
+    minX: sorted[0].x,
+    q1,
+    med,
+    q3,
+    maxX: sorted[sorted.length - 1].x,
   };
 
   if (statType === '1-VAR') return summary;
@@ -79,31 +109,47 @@ export function computeStatistics(rows: StatRow[], statType: StatType): StatSumm
   const pairs = valid.filter((r) => r.y !== undefined && Number.isFinite(r.y));
   if (pairs.length < 2) return summary;
 
+  let nPairs = 0;
   let sumY = 0, sumY2 = 0, sumXY = 0;
   for (const r of pairs) {
     const y = r.y!;
+    nPairs += r.freq;
     sumY += y * r.freq;
     sumY2 += y * y * r.freq;
     sumXY += r.x * y * r.freq;
   }
-  const meanY = sumY / n;
-  const varPopY = Math.max(0, sumY2 / n - meanY * meanY);
+  const meanY = sumY / nPairs;
+  let ssY = 0;
+  for (const r of pairs) {
+    const dy = r.y! - meanY;
+    ssY += r.freq * dy * dy;
+  }
+  const varPopY = Math.max(0, ssY / nPairs);
   summary.sumY = sumY;
   summary.sumY2 = sumY2;
   summary.sumXY = sumXY;
   summary.meanY = meanY;
   summary.sigmaY = Math.sqrt(varPopY);
-  summary.sY = n > 1 ? Math.sqrt((varPopY * n) / (n - 1)) : 0;
+  summary.sY = nPairs > 1 ? Math.sqrt(ssY / (nPairs - 1)) : 0;
 
-  // Quadratic regression: y = A + Bx + Cx^2
+  // Quadratic regression: y = A + B*x + C*x^2 (centered around meanX for stability)
   if (statType === '_+CX2') {
+    const mx = pairs.reduce((acc, r) => acc + r.x * r.freq, 0) / nPairs;
     let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
     let t0 = 0, t1 = 0, t2 = 0;
     for (const r of pairs) {
-      const f = r.freq, x = r.x, y = r.y!;
-      const x2 = x * x;
-      s0 += f; s1 += f * x; s2 += f * x2; s3 += f * x2 * x; s4 += f * x2 * x2;
-      t0 += f * y; t1 += f * x * y; t2 += f * x2 * y;
+      const f = r.freq;
+      const dx = r.x - mx;
+      const y = r.y!;
+      const dx2 = dx * dx;
+      s0 += f;
+      s1 += f * dx;
+      s2 += f * dx2;
+      s3 += f * dx2 * dx;
+      s4 += f * dx2 * dx2;
+      t0 += f * y;
+      t1 += f * dx * y;
+      t2 += f * dx2 * y;
     }
     const sol = solve3x3(
       [
@@ -114,15 +160,20 @@ export function computeStatistics(rows: StatRow[], statType: StatType): StatSumm
       [t0, t1, t2]
     );
     if (sol) {
-      summary.regA = sol[0];
-      summary.regB = sol[1];
-      summary.regC = sol[2];
+      // Uncenter: y = a0 + b0*(x - mx) + c0*(x - mx)^2
+      const [a0, b0, c0] = sol;
+      summary.regA = a0 - b0 * mx + c0 * mx * mx;
+      summary.regB = b0 - 2 * c0 * mx;
+      summary.regC = c0;
     }
     return summary;
   }
 
-  // Linearizable regressions: transform (x, y) -> (u, v)
-  let su = 0, sv = 0, su2 = 0, sv2 = 0, suv = 0, fn = 0;
+  // Linearizable regressions: transform (x, y) -> (u, v), then use centered two-pass sums
+  const uv: { u: number; v: number; f: number }[] = [];
+  let fn = 0;
+  let su = 0;
+  let sv = 0;
   for (const r of pairs) {
     const f = r.freq;
     let u = r.x;
@@ -144,20 +195,28 @@ export function computeStatistics(rows: StatRow[], statType: StatType): StatSumm
       if (u === 0) return summary;
       u = 1 / u;
     }
+    uv.push({ u, v, f });
     fn += f;
     su += f * u;
     sv += f * v;
-    su2 += f * u * u;
-    sv2 += f * v * v;
-    suv += f * u * v;
   }
 
-  const denom = fn * su2 - su * su;
-  if (Math.abs(denom) > 1e-14) {
-    const b = (fn * suv - su * sv) / denom;
-    const a = (sv - b * su) / fn;
-    const denomR = Math.sqrt(Math.max(0, denom * (fn * sv2 - sv * sv)));
-    const r = denomR > 0 ? (fn * suv - su * sv) / denomR : 0;
+  const meanU = su / fn;
+  const meanV = sv / fn;
+  let sUU = 0, sVV = 0, sUV = 0;
+  for (const p of uv) {
+    const du = p.u - meanU;
+    const dv = p.v - meanV;
+    sUU += p.f * du * du;
+    sVV += p.f * dv * dv;
+    sUV += p.f * du * dv;
+  }
+
+  if (Math.abs(sUU) > 1e-18) {
+    const b = sUV / sUU;
+    const a = meanV - b * meanU;
+    const denomR = Math.sqrt(Math.max(0, sUU * sVV));
+    const r = denomR > 0 ? Math.max(-1, Math.min(1, sUV / denomR)) : 0;
 
     if (statType === 'E_X') {
       summary.regA = Math.exp(a);
@@ -190,6 +249,53 @@ export function estimateYHat(summary: StatSummary, statType: StatType, x: number
     case 'A_XB': return x > 0 ? A * Math.pow(x, B) : null;
     case '1_X': return x !== 0 ? A + B / x : null;
     default: return null;
+  }
+}
+
+/**
+ * Inverse regression estimate x̂ (and [x̂1, x̂2] for quadratic _+CX2) matching Casio STAT REG menu.
+ */
+export function estimateXHat(
+  summary: StatSummary,
+  statType: StatType,
+  y: number
+): number | [number, number] | null {
+  const { regA: A, regB: B, regC: C } = summary;
+  if (A === undefined || B === undefined) return null;
+  switch (statType) {
+    case 'A+BX':
+      if (Math.abs(B) < 1e-15) return null;
+      return (y - A) / B;
+    case '_+CX2': {
+      const c = C ?? 0;
+      if (Math.abs(c) < 1e-15) {
+        if (Math.abs(B) < 1e-15) return null;
+        return (y - A) / B;
+      }
+      const disc = B * B - 4 * c * (A - y);
+      if (disc < -1e-12) return null;
+      const sd = Math.sqrt(Math.max(0, disc));
+      const x1 = (-B + sd) / (2 * c);
+      const x2 = (-B - sd) / (2 * c);
+      return [x1, x2];
+    }
+    case 'LN_X':
+      if (Math.abs(B) < 1e-15) return null;
+      return Math.exp((y - A) / B);
+    case 'E_X':
+      if (Math.abs(B) < 1e-15 || A === 0 || y / A <= 0) return null;
+      return Math.log(y / A) / B;
+    case 'A_BX':
+      if (B <= 0 || Math.abs(Math.log(B)) < 1e-15 || A === 0 || y / A <= 0) return null;
+      return Math.log(y / A) / Math.log(B);
+    case 'A_XB':
+      if (Math.abs(B) < 1e-15 || A === 0 || y / A <= 0) return null;
+      return Math.pow(y / A, 1 / B);
+    case '1_X':
+      if (Math.abs(y - A) < 1e-15) return null;
+      return B / (y - A);
+    default:
+      return null;
   }
 }
 

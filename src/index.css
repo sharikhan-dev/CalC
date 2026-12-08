@@ -102,38 +102,44 @@
 }
 
 .calc-theme-991cw {
-  --calc-body: #26282d;
-  --calc-body-top: #30333a;
-  --calc-body-bottom: #1e2025;
+  --calc-body: #23262b;
+  --calc-body-top: #2c3037;
+  --calc-body-bottom: #1b1e23;
   --calc-body-rim: rgba(255, 255, 255, 0.14);
-  --calc-bezel: #121417;
-  --calc-key-num-top: #f8f9f7;
-  --calc-key-num-bot: #e2e4e1;
-  --calc-key-num-text: #12161b;
-  --calc-key-num-edge: #9da09b;
-  --calc-key-op-top: #484c54;
-  --calc-key-op-bot: #34373e;
-  --calc-key-op-text: #f5f6f4;
-  --calc-key-op-edge: #1a1c20;
-  --calc-key-fn-top: #393d44;
-  --calc-key-fn-bot: #282b31;
-  --calc-key-fn-text: #f1f3f1;
-  --calc-key-fn-edge: #15171b;
-  --calc-key-ctrl-top: #42464f;
-  --calc-key-ctrl-bot: #2f333a;
-  --calc-key-ctrl-text: #f3f5f3;
-  --calc-key-ctrl-edge: #17191e;
-  --calc-key-accent-top: #39bbb3;
-  --calc-key-accent-bot: #24918b;
+  --calc-bezel: #111317;
+  /* Signature ClassWiz matte white keys (num, op, fn) with crisp dark ink on dark graphite chassis */
+  --calc-key-num-top: #ffffff;
+  --calc-key-num-bot: #e7eae8;
+  --calc-key-num-text: #12161c;
+  --calc-key-num-edge: #9da2a6;
+  --calc-key-op-top: #eef1f2;
+  --calc-key-op-bot: #d8dde0;
+  --calc-key-op-text: #12161c;
+  --calc-key-op-edge: #90979c;
+  --calc-key-fn-top: #f4f6f5;
+  --calc-key-fn-bot: #dfe3e2;
+  --calc-key-fn-text: #14191f;
+  --calc-key-fn-edge: #959ba0;
+  --calc-key-ctrl-top: #3c4048;
+  --calc-key-ctrl-bot: #292c33;
+  --calc-key-ctrl-text: #f3f5f4;
+  --calc-key-ctrl-edge: #15171b;
+  --calc-key-accent-top: #37b7af;
+  --calc-key-accent-bot: #208c86;
   --calc-key-accent-text: #ffffff;
-  --calc-key-accent-edge: #155c58;
+  --calc-key-accent-edge: #125854;
   --calc-shift: #f2c230;
   --calc-alpha: #e44a40;
-  --calc-lcd-bg: #e4e8e6;
-  --calc-lcd-ink: #10151a;
-  --calc-dpad-ring: linear-gradient(155deg, #434852 0%, #2c3037 55%, #202329 100%);
+  /* 4-gradation ClassWiz hi-res greyscale LCD tokens */
+  --cw-g0: #eef2ef;
+  --cw-g1: #c3cdc8;
+  --cw-g2: #65726c;
+  --cw-g3: #12181c;
+  --calc-lcd-bg: #eef2ef;
+  --calc-lcd-ink: #12181c;
+  --calc-dpad-ring: linear-gradient(155deg, #434852 0%, #2c3037 55%, #1e2127 100%);
   --calc-dpad-center: linear-gradient(155deg, #525864 0%, #373c45 100%);
-  --calc-dpad-ink: #edf0ee;
+  --calc-dpad-ink: #eff2f0;
   --calc-brand-accent: #2fa7a0;
   --calc-sub-label: #b4bac2;
 }

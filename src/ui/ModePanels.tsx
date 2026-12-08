@@ -1,11 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { CalculatorState } from '../core/stateMachine';
 import type { BaseMode, MatrixData, StatRow, StatType, VectorData } from '../core/types';
-import { computeStatistics, estimateYHat } from '../modules/stat';
+import { computeStatistics, estimateXHat, estimateYHat } from '../modules/stat';
 import { solveLinearSystem, solvePolynomial, solvePolynomialInequality, type IneqOp } from '../modules/equation';
-import { matAdd, matDet, matInverse, matMul, matSub, matTranspose, vctAbs, vctAdd, vctAngle, vctCross, vctDot, vctSub } from '../modules/matrixVector';
+import { matAdd, matDet, matInverse, matMul, matScale, matSub, matTranspose, vctAbs, vctAdd, vctAngle, vctCross, vctDot, vctSub } from '../modules/matrixVector';
 import { binomialCD, binomialPD, inverseNormal, normalCD, normalPD, poissonCD, poissonPD } from '../modules/distribution';
-import { evalSpreadsheetCell, PERIODIC_ELEMENTS, solveRatio } from '../modules/cwApps';
+import {
+  computeSpreadsheetColumnStats,
+  evalSpreadsheetCellStrict,
+  fillFormula,
+  fillValue,
+  PERIODIC_ELEMENTS,
+  solveRatio,
+} from '../modules/cwApps';
 import { evaluateToVal } from '../engine/evaluator';
 import { exprToPlainString } from '../core/tokens';
 
@@ -70,6 +77,7 @@ const StatLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Partial
 }) => {
   const [tab, setTab] = useState<'DATA' | 'CALC'>('DATA');
   const [estX, setEstX] = useState('25');
+  const [estY, setEstY] = useState('50');
   const summary = useMemo(() => computeStatistics(state.statRows, state.statType), [state.statRows, state.statType]);
 
   const updateRow = (idx: number, field: keyof StatRow, val: string) => {
@@ -83,6 +91,7 @@ const StatLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Partial
   };
 
   const yHat = summary ? estimateYHat(summary, state.statType, parseFloat(estX)) : null;
+  const xHat = summary ? estimateXHat(summary, state.statType, parseFloat(estY)) : null;
 
   return (
     <div className="flex flex-col h-full text-[10px] leading-tight overflow-hidden">
@@ -182,7 +191,7 @@ const StatLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Partial
               <div className="font-bold">B = {fmtNum(summary.regB ?? 0)}</div>
               {summary.regC !== undefined && <div className="font-bold">C = {fmtNum(summary.regC)}</div>}
               {summary.regR !== undefined && <div>r = {fmtNum(summary.regR)}</div>}
-              <div className="col-span-2 flex items-center gap-1 pt-0.5 border-t border-current/20">
+              <div className="col-span-2 flex items-center gap-1 pt-0.5 border-t border-current/20 flex-wrap">
                 <span>ŷ(</span>
                 <input
                   type="number"
@@ -190,7 +199,22 @@ const StatLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Partial
                   onChange={(e) => setEstX(e.target.value)}
                   className="w-10 bg-current/10 border border-current/30 rounded px-1 text-[9px]"
                 />
-                <span>) = {yHat !== null ? fmtNum(yHat) : 'ERR'}</span>
+                <span>)={yHat !== null ? fmtNum(yHat) : 'ERR'}</span>
+                <span className="ml-1">x̂(</span>
+                <input
+                  type="number"
+                  value={estY}
+                  onChange={(e) => setEstY(e.target.value)}
+                  className="w-10 bg-current/10 border border-current/30 rounded px-1 text-[9px]"
+                />
+                <span>
+                  )=
+                  {xHat === null
+                    ? 'ERR'
+                    : Array.isArray(xHat)
+                    ? `${fmtNum(xHat[0])},${fmtNum(xHat[1])}`
+                    : fmtNum(xHat)}
+                </span>
               </div>
             </>
           )}
@@ -213,9 +237,10 @@ const TableLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Partia
     if (!Number.isFinite(step) || step <= 0 || state.tableEnd < state.tableStart) {
       return { error: 'Range ERROR' as const, rows: [] as { x: number; fx: string }[] };
     }
+    const maxRows = state.model === '991cw' ? 45 : 30;
     const expectedCount = Math.floor((state.tableEnd - state.tableStart) / step + 1e-9) + 1;
-    if (expectedCount > 30) {
-      return { error: 'Range ERROR' as const, rows: [] as { x: number; fx: string }[] };
+    if (expectedCount > maxRows) {
+      return { error: 'Range ERROR' as const, maxRows, rows: [] as { x: number; fx: string }[] };
     }
     const out: { x: number; fx: string }[] = [];
     for (let i = 0; i < expectedCount; i++) {
@@ -276,7 +301,9 @@ const TableLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Partia
       {tableCalc.error ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center">
           <div className="text-[13px] font-bold">{tableCalc.error}</div>
-          <div className="text-[8.5px] opacity-80 mt-1">Max 30 rows (Start ≤ End, Δ &gt; 0)</div>
+          <div className="text-[8.5px] opacity-80 mt-1">
+            Max {state.model === '991cw' ? 45 : 30} rows (Start ≤ End, Δ &gt; 0)
+          </div>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto font-mono tabular-nums">
@@ -442,7 +469,10 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
   state,
   onPatchState,
 }) => {
-  const [selected, setSelected] = useState<'MatA' | 'MatB' | 'MatC'>('MatA');
+  const isCW = state.model === '991cw';
+  const matKeys = isCW ? (['MatA', 'MatB', 'MatC', 'MatD'] as const) : (['MatA', 'MatB', 'MatC'] as const);
+  const [selected, setSelected] = useState<'MatA' | 'MatB' | 'MatC' | 'MatD'>('MatA');
+  const [scalarK, setScalarK] = useState('2');
   const [opResult, setOpResult] = useState<string | null>(null);
   const mat = state.matrices[selected];
 
@@ -463,7 +493,7 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
     });
   };
 
-  const runOp = (op: 'ADD' | 'SUB' | 'MUL' | 'DET' | 'TRN' | 'INV') => {
+  const runOp = (op: 'ADD' | 'SUB' | 'MUL' | 'SCALE' | 'DET' | 'TRN' | 'INV') => {
     try {
       const A = state.matrices.MatA;
       const B = state.matrices.MatB;
@@ -475,6 +505,7 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
       if (op === 'ADD') out = matAdd(A, B);
       else if (op === 'SUB') out = matSub(A, B);
       else if (op === 'MUL') out = matMul(A, B);
+      else if (op === 'SCALE') out = matScale(mat, parseFloat(scalarK) || 0);
       else if (op === 'TRN') out = matTranspose(mat);
       else out = matInverse(mat);
 
@@ -485,11 +516,15 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
     }
   };
 
+  const dimChoices: [number, number][] = isCW
+    ? [[2, 2], [2, 3], [3, 3], [4, 4]]
+    : [[2, 2], [2, 3], [3, 2], [3, 3]];
+
   return (
     <div className="flex flex-col h-full text-[9px] overflow-hidden">
       <div className="flex items-center justify-between border-b border-current/25 pb-0.5 mb-1">
-        <div className="flex gap-1">
-          {(['MatA', 'MatB', 'MatC'] as const).map((m) => (
+        <div className="flex gap-0.5">
+          {matKeys.map((m) => (
             <button
               key={m}
               type="button"
@@ -501,12 +536,7 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
           ))}
         </div>
         <div className="flex gap-0.5">
-          {([
-            [2, 2],
-            [2, 3],
-            [3, 2],
-            [3, 3],
-          ] as const).map(([r, c]) => (
+          {dimChoices.map(([r, c]) => (
             <button
               key={`${r}x${c}`}
               type="button"
@@ -519,7 +549,7 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
         </div>
       </div>
 
-      <div className="flex gap-2 flex-1 items-center">
+      <div className="flex gap-2 flex-1 items-center overflow-auto">
         <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${mat.cols}, minmax(0, 1fr))` }}>
           {mat.values.map((row, r) =>
             row.map((val, c) => (
@@ -528,12 +558,12 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
                 type="number"
                 value={val}
                 onChange={(e) => setCell(r, c, e.target.value)}
-                className="w-9 bg-current/10 border border-current/30 rounded px-1 py-0.5 font-mono text-center text-[9.5px]"
+                className="w-8 bg-current/10 border border-current/30 rounded px-0.5 py-0.5 font-mono text-center text-[9px]"
               />
             ))
           )}
         </div>
-        <div className="flex flex-wrap gap-0.5 flex-1">
+        <div className="flex flex-wrap gap-0.5 flex-1 items-center">
           {(['ADD', 'SUB', 'MUL', 'DET', 'TRN', 'INV'] as const).map((op) => (
             <button
               key={op}
@@ -544,6 +574,21 @@ const MatrixLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
               {op === 'ADD' ? 'A+B' : op === 'SUB' ? 'A−B' : op === 'MUL' ? 'A×B' : op === 'INV' ? 'M⁻¹' : op}
             </button>
           ))}
+          <div className="flex items-center gap-0.5">
+            <input
+              type="number"
+              value={scalarK}
+              onChange={(e) => setScalarK(e.target.value)}
+              className="w-7 bg-current/10 border border-current/30 rounded px-0.5 text-[8.5px] font-mono"
+            />
+            <button
+              type="button"
+              onClick={() => runOp('SCALE')}
+              className="px-1 py-0.5 border border-current/40 rounded font-bold hover:bg-current/15"
+            >
+              k×M
+            </button>
+          </div>
         </div>
       </div>
       {opResult && (
@@ -560,7 +605,8 @@ const VectorLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
   state,
   onPatchState,
 }) => {
-  const [selected, setSelected] = useState<'VctA' | 'VctB' | 'VctC'>('VctA');
+  const vctKeys = state.model === '991cw' ? (['VctA', 'VctB', 'VctC', 'VctD'] as const) : (['VctA', 'VctB', 'VctC'] as const);
+  const [selected, setSelected] = useState<'VctA' | 'VctB' | 'VctC' | 'VctD'>('VctA');
   const [res, setRes] = useState<string | null>(null);
   const vct = state.vectors[selected];
 
@@ -590,8 +636,8 @@ const VectorLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: Parti
   return (
     <div className="flex flex-col h-full text-[9px] justify-between">
       <div className="flex items-center justify-between border-b border-current/25 pb-0.5">
-        <div className="flex gap-1 items-center">
-          {(['VctA', 'VctB', 'VctC'] as const).map((k) => (
+        <div className="flex gap-0.5 items-center">
+          {vctKeys.map((k) => (
             <button
               key={k}
               type="button"
@@ -761,8 +807,45 @@ const SpreadsheetLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: 
   onPatchState,
 }) => {
   const [activeCell, setActiveCell] = useState('A1');
-  const cols = ['A', 'B', 'C'];
-  const rows = [1, 2, 3, 4];
+  const [sheetInfo, setSheetInfo] = useState<string | null>(null);
+  const cols = ['A', 'B', 'C', 'D', 'E'] as const;
+  const rows = [1, 2, 3, 4, 5];
+
+  const appAction = state.cwUi?.cwAppAction;
+  useEffect(() => {
+    if (!appAction || appAction.app !== 'SPREADSHEET') return;
+    if (appAction.command === 'CLEAR') {
+      onPatchState({ spreadsheet: {} });
+      setSheetInfo('Cleared');
+    } else if (appAction.command === 'FILL_FORMULA') {
+      const formula = state.spreadsheet[activeCell] || '=A1*2';
+      const col = activeCell[0];
+      try {
+        const next = fillFormula(state.spreadsheet, formula, `${col}1`, `${col}5`);
+        onPatchState({ spreadsheet: next });
+        setSheetInfo(`Filled ${col}1:${col}5`);
+      } catch (e) {
+        setSheetInfo(e instanceof Error ? e.message : 'Range ERROR');
+      }
+    } else if (appAction.command === 'FILL_VALUE') {
+      const val = state.spreadsheet[activeCell] || '0';
+      const col = activeCell[0];
+      try {
+        const next = fillValue(state.spreadsheet, val, `${col}1`, `${col}5`);
+        onPatchState({ spreadsheet: next });
+        setSheetInfo(`Filled ${val} in ${col}1:${col}5`);
+      } catch (e) {
+        setSheetInfo(e instanceof Error ? e.message : 'Range ERROR');
+      }
+    } else if (appAction.command === 'COL_STATS') {
+      const col = activeCell[0] as 'A' | 'B' | 'C' | 'D' | 'E';
+      const st = computeSpreadsheetColumnStats(state.spreadsheet, col);
+      setSheetInfo(st ? `${col}: n=${st.n} x̄=${fmtNum(st.meanX)} Σ=${fmtNum(st.sumX)}` : `${col}: no data`);
+    } else if (appAction.command.startsWith('INSERT_')) {
+      const fn = appAction.command.slice('INSERT_'.length);
+      onPatchState({ spreadsheet: { ...state.spreadsheet, [activeCell]: `=${fn}(A1:A5)` } });
+    }
+  }, [appAction?.nonce]);
 
   return (
     <div className="flex flex-col h-full text-[9px] overflow-hidden">
@@ -774,12 +857,12 @@ const SpreadsheetLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: 
           onChange={(e) =>
             onPatchState({ spreadsheet: { ...state.spreadsheet, [activeCell]: e.target.value } })
           }
-          placeholder="Value or =SUM(A1:A3)"
+          placeholder="Value or =SUM($A$1:$A$3)"
           className="flex-1 bg-current/10 border border-current/30 rounded px-1 py-0 font-mono text-[9.5px]"
         />
       </div>
       <div className="flex-1 overflow-auto">
-        <table className="w-full border-collapse font-mono text-[9px] tabular-nums">
+        <table className="w-full border-collapse font-mono text-[8.5px] tabular-nums">
           <thead>
             <tr className="border-b border-current/25">
               <th className="w-4 text-left opacity-60"></th>
@@ -794,7 +877,14 @@ const SpreadsheetLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: 
                 <td className="opacity-60 font-bold">{r}</td>
                 {cols.map((c) => {
                   const ref = `${c}${r}`;
-                  const v = evalSpreadsheetCell(ref, state.spreadsheet);
+                  let display = '';
+                  if (state.spreadsheet[ref]) {
+                    try {
+                      display = fmtNum(evalSpreadsheetCellStrict(ref, state.spreadsheet));
+                    } catch (e) {
+                      display = e instanceof Error && e.message === 'Circular ERROR' ? 'CIRC!' : 'ERR';
+                    }
+                  }
                   return (
                     <td
                       key={ref}
@@ -803,7 +893,7 @@ const SpreadsheetLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: 
                         activeCell === ref ? 'bg-current text-[var(--calc-lcd-bg)] font-bold' : ''
                       }`}
                     >
-                      {state.spreadsheet[ref] ? fmtNum(v) : ''}
+                      {display}
                     </td>
                   );
                 })}
@@ -812,6 +902,11 @@ const SpreadsheetLcdPanel: React.FC<{ state: CalculatorState; onPatchState: (p: 
           </tbody>
         </table>
       </div>
+      {sheetInfo && (
+        <div className="border-t border-current/20 pt-0.5 text-[8px] font-mono truncate opacity-85">
+          {sheetInfo}
+        </div>
+      )}
     </div>
   );
 };

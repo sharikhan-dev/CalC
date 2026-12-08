@@ -41,7 +41,7 @@ export type StatType =
 
 export interface SetupConfig {
   ioFormat: IOFormat;
-  mathOutput: 'MathO' | 'LineO';
+  mathOutput: 'MathO' | 'LineO' | 'DecimalO';
   angleUnit: AngleUnit;
   numberFormat: NumberFormatMode;
   fixDigits: number; // 0-9
@@ -51,6 +51,9 @@ export interface SetupConfig {
   statFreq: boolean;
   complexOutput: 'a+bi' | 'r<theta';
   engSymbols: boolean;
+  cwContrast?: number; // 1-5
+  cwAutoPowerOff?: 10 | 60;
+  cwQrVersion?: 3 | 11;
 }
 
 export type VariableName = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'X' | 'Y' | 'M';
@@ -134,6 +137,7 @@ export interface CalcError {
     | 'Dimension ERROR'
     | 'Variable ERROR'
     | 'Range ERROR'
+    | 'Circular ERROR'
     | "Can't Solve"
     | 'Time Out';
   message?: string;
@@ -157,6 +161,44 @@ export interface VectorData {
   values: number[];
 }
 
+export type CWSettingsPath =
+  | 'ROOT'
+  | 'CALC_SETTINGS'
+  | 'CALC_IO'
+  | 'CALC_ANGLE'
+  | 'CALC_NUMFMT'
+  | 'CALC_NUMFMT_FIX'
+  | 'CALC_NUMFMT_SCI'
+  | 'CALC_NUMFMT_NORM'
+  | 'CALC_ENG'
+  | 'CALC_FRAC'
+  | 'CALC_CMPLX'
+  | 'CALC_STAT'
+  | 'CALC_DEC'
+  | 'SYS_SETTINGS'
+  | 'SYS_CONTRAST'
+  | 'SYS_APO'
+  | 'SYS_QR'
+  | 'RESET'
+  | 'RESET_CONFIRM'
+  | 'GET_STARTED';
+
+export interface CWUiState {
+  homeIndex: number;
+  settingsPath: CWSettingsPath;
+  settingsIndex: number;
+  resetTarget?: 'SETTINGS' | 'MEMORY' | 'ALL';
+  catalogCategoryIndex: number;
+  catalogItemIndex: number;
+  catalogInSubmenu: boolean;
+  toolsIndex: number;
+  formatIndex: number;
+  variableIndex: number;
+  variableActionMode: boolean;
+  variableActionIndex: number; // 0 = Store, 1 = Recall
+  cwAppAction?: { app: CalcMode; command: string; nonce: number };
+}
+
 export interface MenuOverlay {
   type:
     | 'MODE'
@@ -175,6 +217,10 @@ export interface MenuOverlay {
     | 'SOLVE_PROMPT'
     | 'CW_HOME'
     | 'CW_CATALOG'
+    | 'CW_TOOLS'
+    | 'CW_FORMAT'
+    | 'CW_VARIABLE'
+    | 'CW_SETTINGS'
     | 'CW_QR';
   page?: number;
   selectedIndex?: number;

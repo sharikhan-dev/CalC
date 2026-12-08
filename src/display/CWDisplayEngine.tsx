@@ -1,8 +1,15 @@
 import React from 'react';
 import type { CalculatorState } from '../core/stateMachine';
-import type { VariableName } from '../core/types';
+import {
+  CW_VARIABLES,
+  getCWCatalogCategories,
+  getCWFormatItems,
+  getCWSettingsScreen,
+  getCWToolsItems,
+  getCWUi,
+} from '../core/cwStateMachine';
 import { MODEL_REGISTRY } from '../models/registry';
-import { SCIENTIFIC_CONSTANTS, UNIT_CONVERSIONS } from '../engine/constants';
+import { getScientificConstants, UNIT_CONVERSIONS } from '../engine/constants';
 import { ExactResultRenderer, MathExprRenderer } from '../ui/MathNodeRenderer';
 import { ModePanel } from '../ui/ModePanels';
 import { computeIndicators } from './IndicatorManager';
@@ -13,8 +20,11 @@ const FULL_PANEL_MODES = new Set([
 ]);
 
 /**
- * CWDisplayEngine — Separate High-Resolution ClassWiz LCD engine for FX-991CW.
- * Features hi-res typography, icon-tile HOME launcher, CATALOG menu, and ClassWiz status header.
+ * CWDisplayEngine — Dedicated High-Resolution 192×63 4-Gradation ClassWiz LCD engine for FX-991CW.
+ * Separate layout & UX from ESDisplayEngine:
+ * - 4-gradation monochrome greyscale styling + user contrast levels (1–5)
+ * - Cursor-selected 4-column HOME icon app launcher (exact 13 manual apps)
+ * - Hierarchical SETTINGS tree, context-sensitive CATALOG & TOOLS, VARIABLE Store/Recall, FORMAT popup
  */
 export const CWDisplayEngine: React.FC<DisplayEngineProps> = ({
   state,
@@ -26,6 +36,8 @@ export const CWDisplayEngine: React.FC<DisplayEngineProps> = ({
   const bundle = MODEL_REGISTRY[state.model];
   const isFullPanel = FULL_PANEL_MODES.has(state.mode) && !state.menu;
   const blinkStyle = { animationDuration: `${cursorBlinkMs * 2}ms` };
+  const contrastLevel = state.setup.cwContrast ?? 3;
+  const contrastFilter = `contrast(${0.86 + contrastLevel * 0.06})`;
 
   return (
     <div
@@ -34,17 +46,18 @@ export const CWDisplayEngine: React.FC<DisplayEngineProps> = ({
         backgroundColor: bundle.display.screenBg,
         color: bundle.display.screenInk,
         fontFamily: 'var(--font-sans)',
+        filter: contrastFilter,
         boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.22), inset 0 0 0 1px rgba(0,0,0,0.12)',
       }}
     >
-      {/* ClassWiz Hi-Res Status Bar */}
-      <div className="flex items-center justify-between text-[8.5px] font-semibold tracking-tight border-b border-current/15 pb-[2px] mb-[2px] shrink-0">
+      {/* ClassWiz 4-Gradation Status Bar */}
+      <div className="flex items-center justify-between text-[8.5px] font-semibold tracking-tight border-b border-current/20 pb-[2px] mb-[2px] shrink-0">
         <div className="flex items-center gap-1">
           <span className={`px-1 rounded-[2px] ${ind.shift ? 'bg-current text-[var(--calc-lcd-bg)]' : 'opacity-20'}`}>S</span>
           <span className={`px-1 rounded-[2px] ${ind.alpha ? 'bg-current text-[var(--calc-lcd-bg)]' : 'opacity-20'}`}>A</span>
           <span className={ind.memoryM ? 'opacity-100 font-bold' : 'opacity-20'}>M</span>
-          <span className="px-1 rounded-[2px] bg-current/12 font-bold text-[8px]">
-            {ind.activeModeShort ?? 'CALC'}
+          <span className="px-1 rounded-[2px] bg-current/15 font-bold text-[8px]">
+            {state.mode === 'VERIFY' ? 'VER' : ind.activeModeShort ?? 'CALC'}
           </span>
         </div>
         <div className="flex items-center gap-1.5 font-mono">
@@ -127,29 +140,155 @@ const CWMenuView: React.FC<{
   onAction: (action: string) => void;
 }> = ({ state, onPatchState, onAction }) => {
   const menu = state.menu!;
+  const ui = getCWUi(state);
   const bundle = MODEL_REGISTRY[state.model];
 
   if (menu.type === 'CW_HOME' || menu.type === 'MODE') {
     return (
       <div className="flex-1 overflow-y-auto">
         <div className="flex justify-between items-center text-[8.5px] font-bold border-b border-current/20 pb-0.5 mb-1 sticky top-0 bg-[var(--calc-lcd-bg)]">
-          <span>HOME</span>
-          <button type="button" onClick={() => onPatchState({ menu: null })} className="underline">BACK</button>
+          <span>HOME ({ui.homeIndex + 1}/{bundle.modes.length})</span>
+          <button type="button" onClick={() => onAction('CW_BACK')} className="underline">BACK</button>
         </div>
-        <div className="grid grid-cols-3 gap-1">
-          {bundle.modes.map((app) => (
+        <div className="grid grid-cols-4 gap-1">
+          {bundle.modes.map((app, idx) => {
+            const focused = idx === ui.homeIndex;
+            return (
+              <button
+                key={app.id}
+                type="button"
+                onClick={() => onAction(`MODE:${app.id}`)}
+                className={`flex flex-col items-center justify-center py-0.5 px-0.5 rounded-[3px] border text-center transition-colors ${
+                  focused
+                    ? 'bg-current text-[var(--calc-lcd-bg)] border-current font-bold'
+                    : state.mode === app.id
+                    ? 'bg-current/15 border-current/60 font-semibold'
+                    : 'border-current/25 hover:bg-current/10'
+                }`}
+              >
+                <span className="text-[10px] font-mono leading-none mb-0.5">{app.icon ?? '■'}</span>
+                <span className="text-[7.5px] leading-tight truncate w-full">{app.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (menu.type === 'CW_SETTINGS') {
+    const screen = getCWSettingsScreen(state, ui.settingsPath);
+    return (
+      <div className="flex-1 overflow-y-auto text-[9px]">
+        <div className="flex justify-between font-bold border-b border-current/20 pb-0.5 mb-1 sticky top-0 bg-[var(--calc-lcd-bg)]">
+          <span>{screen.title}</span>
+          <button type="button" onClick={() => onAction('CW_BACK')} className="underline">↩ BACK</button>
+        </div>
+        {screen.infoLines && (
+          <div className="space-y-0.5 mb-1 text-[8.5px] font-mono opacity-85">
+            {screen.infoLines.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </div>
+        )}
+        <div className="space-y-0.5">
+          {screen.items.map((item, idx) => {
+            const focused = idx === ui.settingsIndex;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (item.nextPath) {
+                    onPatchState({ cwUi: { ...ui, settingsPath: item.nextPath, settingsIndex: 0 } });
+                  } else if (item.action) {
+                    onAction(item.action);
+                  }
+                }}
+                className={`w-full flex items-center justify-between px-1.5 py-0.5 rounded-[2px] text-left ${
+                  focused
+                    ? 'bg-current text-[var(--calc-lcd-bg)] font-bold'
+                    : 'hover:bg-current/10'
+                }`}
+              >
+                <span className="truncate">
+                  {item.active ? '● ' : ''}
+                  {item.label}
+                </span>
+                {item.value && <span className="font-mono text-[8px] opacity-85 ml-1 shrink-0">{item.value}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (menu.type === 'CW_CATALOG') {
+    const cats = getCWCatalogCategories(state.mode);
+    const activeCat = cats[ui.catalogCategoryIndex] ?? cats[0];
+    return (
+      <div className="flex-1 overflow-y-auto text-[9px]">
+        <div className="flex justify-between font-bold border-b border-current/20 pb-0.5 mb-1 sticky top-0 bg-[var(--calc-lcd-bg)]">
+          <span>{ui.catalogInSubmenu ? `CATALOG ▸ ${activeCat.label}` : `CATALOG (${state.mode})`}</span>
+          <button type="button" onClick={() => onAction('CW_BACK')} className="underline">↩ BACK</button>
+        </div>
+        {!ui.catalogInSubmenu ? (
+          <div className="space-y-0.5">
+            {cats.map((cat, idx) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => onPatchState({ cwUi: { ...ui, catalogCategoryIndex: idx, catalogInSubmenu: true, catalogItemIndex: 0 } })}
+                className={`w-full flex justify-between px-1.5 py-0.5 rounded-[2px] text-left ${
+                  idx === ui.catalogCategoryIndex ? 'bg-current text-[var(--calc-lcd-bg)] font-bold' : 'hover:bg-current/10'
+                }`}
+              >
+                <span>{cat.label}</span>
+                <span>▸</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-0.5">
+            {activeCat.items.map((item, idx) => (
+              <button
+                key={`${item.label}-${idx}`}
+                type="button"
+                onClick={() => onAction(item.action)}
+                className={`w-full flex justify-between px-1.5 py-0.5 rounded-[2px] text-left ${
+                  idx === ui.catalogItemIndex ? 'bg-current text-[var(--calc-lcd-bg)] font-bold' : 'hover:bg-current/10'
+                }`}
+              >
+                <span className="truncate">{item.label}</span>
+                {item.hint && <span className="font-mono text-[8px] opacity-75 ml-1">{item.hint}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (menu.type === 'CW_TOOLS') {
+    const items = getCWToolsItems(state.mode);
+    return (
+      <div className="flex-1 overflow-y-auto text-[9px]">
+        <div className="flex justify-between font-bold border-b border-current/20 pb-0.5 mb-1 sticky top-0 bg-[var(--calc-lcd-bg)]">
+          <span>TOOLS ({state.mode})</span>
+          <button type="button" onClick={() => onAction('CW_BACK')} className="underline">↩ BACK</button>
+        </div>
+        <div className="space-y-0.5">
+          {items.map((item, idx) => (
             <button
-              key={app.id}
+              key={item.id}
               type="button"
-              onClick={() => onAction(`MODE:${app.id}`)}
-              className={`flex flex-col items-center justify-center py-1 px-1 rounded-[3px] border text-center transition-colors ${
-                state.mode === app.id
-                  ? 'bg-current text-[var(--calc-lcd-bg)] border-current font-bold'
-                  : 'border-current/25 hover:bg-current/10'
+              onClick={() => onAction(item.action)}
+              className={`w-full text-left px-1.5 py-0.5 rounded-[2px] ${
+                idx === ui.toolsIndex ? 'bg-current text-[var(--calc-lcd-bg)] font-bold' : 'hover:bg-current/10'
               }`}
             >
-              <span className="text-[11px] font-mono leading-none mb-0.5">{app.icon ?? '■'}</span>
-              <span className="text-[8.5px] leading-tight truncate w-full">{app.label}</span>
+              {item.label}
             </button>
           ))}
         </div>
@@ -157,34 +296,93 @@ const CWMenuView: React.FC<{
     );
   }
 
-  if (menu.type === 'CW_CATALOG') {
-    const items = [
-      { label: '∫dx Integral', action: 'TPL:integral' },
-      { label: 'd/dx Deriv', action: 'TPL:deriv' },
-      { label: 'Σ Sum', action: 'TPL:sum' },
-      { label: 'Hyperbolic', action: 'MENU:HYP' },
-      { label: 'Constants', action: 'MENU:CONST' },
-      { label: 'Unit Conv', action: 'MENU:CONV' },
-      { label: 'GCD(', action: 'FUNC:GCD' },
-      { label: 'LCM(', action: 'FUNC:LCM' },
-      { label: 'Conjg(', action: 'FUNC:Conjg' },
-      { label: 'Arg(', action: 'FUNC:Arg' },
-      { label: 'RanInt#(', action: 'FUNC:RanInt' },
-      { label: 'Angle Unit', action: 'MENU:DRG' },
-    ];
+  if (menu.type === 'CW_FORMAT') {
+    const items = getCWFormatItems(state);
     return (
       <div className="flex-1 overflow-y-auto text-[9px]">
-        <div className="flex justify-between font-bold border-b border-current/20 pb-0.5 mb-1">
-          <span>CATALOG</span>
-          <button type="button" onClick={() => onPatchState({ menu: null })} className="underline">ESC</button>
+        <div className="flex justify-between font-bold border-b border-current/20 pb-0.5 mb-1 sticky top-0 bg-[var(--calc-lcd-bg)]">
+          <span>FORMAT</span>
+          <button type="button" onClick={() => onAction('CW_BACK')} className="underline">↩ BACK</button>
         </div>
-        <div className="grid grid-cols-3 gap-1">
-          {items.map((it) => (
-            <button key={it.label} type="button" onClick={() => onAction(it.action)} className="text-left px-1.5 py-0.5 rounded-[3px] border border-current/25 font-semibold hover:bg-current/15 truncate">
-              {it.label}
+        <div className="grid grid-cols-2 gap-0.5">
+          {items.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onAction(item.action)}
+              className={`text-left px-1.5 py-0.5 rounded-[2px] truncate ${
+                idx === ui.formatIndex ? 'bg-current text-[var(--calc-lcd-bg)] font-bold' : 'border border-current/20 hover:bg-current/10'
+              }`}
+            >
+              {item.label}
             </button>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (menu.type === 'CW_VARIABLE') {
+    const selectedVar = CW_VARIABLES[ui.variableIndex];
+    return (
+      <div className="flex-1 overflow-y-auto text-[9px] flex flex-col justify-between">
+        <div>
+          <div className="flex justify-between font-bold border-b border-current/20 pb-0.5 mb-1 sticky top-0 bg-[var(--calc-lcd-bg)]">
+            <span>VARIABLE</span>
+            <button type="button" onClick={() => onAction('CW_BACK')} className="underline">↩ BACK</button>
+          </div>
+          <div className="grid grid-cols-3 gap-0.5 font-mono">
+            {CW_VARIABLES.map((v, idx) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => onPatchState({ cwUi: { ...ui, variableIndex: idx, variableActionMode: true, variableActionIndex: 0 } })}
+                className={`flex justify-between px-1 py-0.5 rounded-[2px] border ${
+                  idx === ui.variableIndex ? 'bg-current text-[var(--calc-lcd-bg)] border-current font-bold' : 'border-current/25 hover:bg-current/10'
+                }`}
+              >
+                <b>{v}</b>
+                <span className="truncate ml-1">{Number(state.vars[v].toPrecision(4))}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {ui.variableActionMode && (
+          <div className="flex items-center justify-between border-t border-current/25 pt-1 mt-1">
+            <span className="font-bold">{selectedVar}:</span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const val = state.result?.numeric ?? state.ans.numeric;
+                  onPatchState({
+                    vars: { ...state.vars, [selectedVar]: val },
+                    menu: null,
+                    cwUi: { ...ui, variableActionMode: false },
+                    statusToast: `→ ${selectedVar}`,
+                  });
+                }}
+                className={`px-2 py-0.5 rounded-[2px] font-bold ${
+                  ui.variableActionIndex === 0 ? 'bg-current text-[var(--calc-lcd-bg)]' : 'border border-current/35'
+                }`}
+              >
+                Store
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onPatchState({ cwUi: { ...ui, variableActionMode: false }, menu: null });
+                  onAction(`VAR:${selectedVar}`);
+                }}
+                className={`px-2 py-0.5 rounded-[2px] font-bold ${
+                  ui.variableActionIndex === 1 ? 'bg-current text-[var(--calc-lcd-bg)]' : 'border border-current/35'
+                }`}
+              >
+                Recall
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -194,7 +392,7 @@ const CWMenuView: React.FC<{
     return (
       <div className="flex-1 flex items-center justify-between gap-2 text-[9px] px-1">
         <div className="space-y-1">
-          <div className="font-bold text-[10px]">QR SHARE LINK</div>
+          <div className="font-bold text-[10px]">QR CODE (Ver {state.setup.cwQrVersion ?? 11})</div>
           <div className="opacity-80 break-all font-mono text-[8px]">{shareUrl}</div>
           <button
             type="button"
@@ -217,47 +415,7 @@ const CWMenuView: React.FC<{
     );
   }
 
-  if (menu.type === 'SETUP') {
-    return (
-      <div className="flex-1 overflow-y-auto text-[9px] space-y-1">
-        <div className="flex justify-between font-bold border-b border-current/20 pb-0.5">
-          <span>SETTINGS</span>
-          <button type="button" onClick={() => onPatchState({ menu: null })} className="underline">DONE</button>
-        </div>
-        <div className="grid grid-cols-2 gap-1">
-          <button type="button" onClick={() => onPatchState({ setup: { ...state.setup, ioFormat: state.setup.ioFormat === 'MthIO' ? 'LineIO' : 'MthIO' } })} className="text-left px-1.5 py-0.5 rounded-[3px] border border-current/25">Input: <b>{state.setup.ioFormat}</b></button>
-          <button type="button" onClick={() => { const o = ['DEG', 'RAD', 'GRA'] as const; onPatchState({ setup: { ...state.setup, angleUnit: o[(o.indexOf(state.setup.angleUnit) + 1) % 3] } }); }} className="text-left px-1.5 py-0.5 rounded-[3px] border border-current/25">Angle: <b>{state.setup.angleUnit}</b></button>
-          <button type="button" onClick={() => { const o = ['NORM1', 'NORM2', 'FIX', 'SCI'] as const; onPatchState({ setup: { ...state.setup, numberFormat: o[(o.indexOf(state.setup.numberFormat) + 1) % 4] } }); }} className="text-left px-1.5 py-0.5 rounded-[3px] border border-current/25">Format: <b>{state.setup.numberFormat}</b></button>
-          <button type="button" onClick={() => onPatchState({ setup: { ...state.setup, fractionFormat: state.setup.fractionFormat === 'd/c' ? 'ab/c' : 'd/c' } })} className="text-left px-1.5 py-0.5 rounded-[3px] border border-current/25">Fraction: <b>{state.setup.fractionFormat}</b></button>
-        </div>
-      </div>
-    );
-  }
-
-  if (menu.type === 'CLR') {
-    if (menu.clrChoice) {
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center text-center text-[10.5px]">
-          <div className="font-bold">Initialize {menu.clrChoice}?</div>
-          <div className="flex gap-2 mt-2 text-[9.5px]">
-            <button type="button" onClick={() => onAction('EVAL')} className="px-2.5 py-0.5 bg-current text-[var(--calc-lcd-bg)] rounded-[3px] font-bold">Yes (EXE)</button>
-            <button type="button" onClick={() => onPatchState({ menu: null })} className="px-2.5 py-0.5 border border-current/40 rounded-[3px] font-bold">Cancel</button>
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="flex-1 flex flex-col justify-center space-y-1 text-[10px]">
-        <div className="font-bold border-b border-current/20">Reset</div>
-        <button type="button" onClick={() => onAction('CHAR:1')} className="text-left px-1 hover:bg-current/15">1: Settings &amp; Data</button>
-        <button type="button" onClick={() => onAction('CHAR:2')} className="text-left px-1 hover:bg-current/15">2: Variable Memory</button>
-        <button type="button" onClick={() => onAction('CHAR:3')} className="text-left px-1 hover:bg-current/15">3: Initialize All</button>
-      </div>
-    );
-  }
-
   if (menu.type === 'STO' || menu.type === 'RCL') {
-    const vars: VariableName[] = ['A', 'B', 'C', 'D', 'E', 'F', 'X', 'Y', 'M'];
     return (
       <div className="flex-1 overflow-y-auto text-[9px]">
         <div className="flex justify-between font-bold border-b border-current/20 mb-1">
@@ -265,7 +423,7 @@ const CWMenuView: React.FC<{
           <button type="button" onClick={() => onPatchState({ menu: null })} className="underline">ESC</button>
         </div>
         <div className="grid grid-cols-3 gap-1 font-mono">
-          {vars.map((v) => (
+          {CW_VARIABLES.map((v) => (
             <button key={v} type="button" onClick={() => onAction(`VAR:${v}`)} className="flex justify-between px-1.5 py-0.5 rounded-[3px] border border-current/25 hover:bg-current/15">
               <b>{v}</b><span className="truncate ml-1">{Number(state.vars[v].toPrecision(4))}</span>
             </button>
@@ -277,17 +435,18 @@ const CWMenuView: React.FC<{
 
   if (menu.type === 'CONST' || menu.type === 'CONV') {
     const isConst = menu.type === 'CONST';
+    const cwConsts = getScientificConstants('991cw');
     return (
       <div className="flex-1 overflow-y-auto text-[9px]">
         <div className="flex justify-between font-bold border-b border-current/20 mb-0.5 sticky top-0 bg-[var(--calc-lcd-bg)]">
-          <span>{isConst ? 'SCIENTIFIC CONSTANTS' : 'UNIT CONVERSIONS'}</span>
+          <span>{isConst ? `SCIENTIFIC CONSTANTS (01–${cwConsts.length})` : 'UNIT CONVERSIONS (01–40)'}</span>
           <button type="button" onClick={() => onPatchState({ menu: null })} className="underline">ESC</button>
         </div>
         <div className="grid grid-cols-2 gap-1">
           {isConst
-            ? SCIENTIFIC_CONSTANTS.map((c) => (
+            ? cwConsts.map((c) => (
                 <button key={c.code} type="button" onClick={() => onAction(`INSERT_CONST:${c.code}`)} className="text-left px-1 py-0.5 rounded-[2px] border border-current/20 truncate hover:bg-current/15">
-                  <b>{c.symbol}</b> {c.name}
+                  <b>{c.code}:{c.symbol}</b> {c.name}
                 </button>
               ))
             : UNIT_CONVERSIONS.map((c) => (
@@ -295,35 +454,6 @@ const CWMenuView: React.FC<{
                   {c.label}
                 </button>
               ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (menu.type === 'HYP') {
-    const items = [
-      { l: 'sinh', fn: 'sinh' }, { l: 'cosh', fn: 'cosh' }, { l: 'tanh', fn: 'tanh' },
-      { l: 'sinh⁻¹', fn: 'asinh' }, { l: 'cosh⁻¹', fn: 'acosh' }, { l: 'tanh⁻¹', fn: 'atanh' },
-    ];
-    return (
-      <div className="flex-1 grid grid-cols-3 gap-1 items-center text-[9.5px]">
-        {items.map((h) => (
-          <button key={h.fn} type="button" onClick={() => onAction(`FUNC:${h.fn}`)} className="px-1.5 py-1 rounded-[3px] border border-current/30 font-semibold hover:bg-current/15">
-            {h.l}
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  if (menu.type === 'DRG') {
-    return (
-      <div className="flex-1 flex flex-col justify-center gap-1.5 text-[10px]">
-        <div className="font-bold border-b border-current/20">Angle Unit</div>
-        <div className="grid grid-cols-3 gap-1.5">
-          <button type="button" onClick={() => onAction('CHAR:°')} className="py-1 rounded-[3px] border border-current/30 font-bold">Degree (°)</button>
-          <button type="button" onClick={() => onAction('CHAR:ʳ')} className="py-1 rounded-[3px] border border-current/30 font-bold">Radian (ʳ)</button>
-          <button type="button" onClick={() => onAction('CHAR:ᵍ')} className="py-1 rounded-[3px] border border-current/30 font-bold">Gradian (ᵍ)</button>
         </div>
       </div>
     );

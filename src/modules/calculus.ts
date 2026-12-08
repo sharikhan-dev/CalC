@@ -1,9 +1,9 @@
 /**
  * Numerical Calculus & Root-Finding Module (FX-991ES / FX-991CW)
- * - Gauss-Legendre + adaptive Simpson definite integration ∫_a^b f(x) dx
+ * - Adaptive 16-point Gauss-Legendre + Double-Exponential (Tanh-Sinh) quadrature for integrable endpoint singularities
  * - Richardson-extrapolated central difference d/dx f(x)|_{x=x0}
  * - Summation Σ_{x=a}^{b} f(x)
- * - Newton-Raphson + Secant + Bisection SOLVE engine
+ * - Newton-Raphson SOLVE engine
  */
 
 const GL16_X = [
@@ -29,6 +29,71 @@ function gl16(f: (x: number) => number, a: number, b: number): number {
   return half * sum;
 }
 
+/**
+ * Double-exponential (Tanh-Sinh) quadrature for integrable endpoint singularities
+ * (e.g., ∫_0^1 (1/√x) dx = 2, ∫_0^1 ln(x) dx = -1), while detecting divergence
+ * (e.g., ∫_0^1 (1/x^2) dx) and returning null so caller raises Time Out.
+ */
+function tanhSinhIntegral(
+  f: (x: number) => number,
+  lo: number,
+  hi: number,
+  tol = 1e-8
+): number | null {
+  const half = 0.5 * (hi - lo);
+  const mid = 0.5 * (lo + hi);
+  const halfPi = Math.PI / 2;
+
+  let prev = NaN;
+  for (let level = 1; level <= 7; level++) {
+    const h = 1 / Math.pow(2, level);
+    let sum = 0;
+    let diverged = false;
+    const maxK = Math.ceil(3.6 / h);
+
+    for (let k = -maxK; k <= maxK; k++) {
+      const t = k * h;
+      const sh = Math.sinh(t);
+      const ch = Math.cosh(t);
+      const u = halfPi * sh;
+      if (Math.abs(u) > 18) continue;
+      const coshU = Math.cosh(u);
+      const w = (halfPi * ch) / (coshU * coshU);
+      const s = Math.tanh(u);
+      // Avoid exact endpoint collapse where floating point rounds s to ±1
+      const delta = half * Math.exp(-Math.abs(u)) / coshU;
+      const x = s >= 0 ? hi - delta : lo + delta;
+      if (x <= lo || x >= hi) continue;
+
+      let fx: number;
+      try {
+        fx = f(x);
+      } catch {
+        continue;
+      }
+      if (!Number.isFinite(fx)) {
+        diverged = true;
+        break;
+      }
+      const term = w * fx;
+      if (Math.abs(term) > 1e12) {
+        diverged = true;
+        break;
+      }
+      sum += term;
+    }
+
+    if (diverged) return null;
+    const est = half * h * sum;
+    if (!Number.isFinite(est) || Math.abs(est) > 1e14) return null;
+    if (level >= 3 && Math.abs(est - prev) <= tol * Math.max(1, Math.abs(est))) {
+      return est;
+    }
+    prev = est;
+  }
+  return null;
+}
+
 export function numericalIntegral(
   f: (x: number) => number,
   a: number,
@@ -41,7 +106,23 @@ export function numericalIntegral(
   const lo = Math.min(a, b);
   const hi = Math.max(a, b);
 
+  const hasEndpointSingularity = (x: number): boolean => {
+    try {
+      const v = f(x);
+      return !Number.isFinite(v);
+    } catch {
+      return true;
+    }
+  };
+
+  if (hasEndpointSingularity(lo) || hasEndpointSingularity(hi)) {
+    const fallback = tanhSinhIntegral(f, lo, hi, Math.max(tol, 1e-9));
+    if (fallback !== null) return sign * fallback;
+    throw new Error('Time Out');
+  }
+
   let timedOut = false;
+  let unconverged = false;
   const adaptive = (l: number, r: number, whole: number, depth: number): number => {
     const m = 0.5 * (l + r);
     const left = gl16(f, l, m);
@@ -52,6 +133,7 @@ export function numericalIntegral(
       return left + right;
     }
     if (depth <= 0) {
+      unconverged = true;
       if (diff > Math.max(1e-3, Math.abs(whole) * 1e-2)) {
         timedOut = true;
       }
@@ -60,9 +142,21 @@ export function numericalIntegral(
     return adaptive(l, m, left, depth - 1) + adaptive(m, r, right, depth - 1);
   };
 
-  const initial = gl16(f, lo, hi);
-  const res = adaptive(lo, hi, initial, 8);
-  if (timedOut) throw new Error('Time Out');
+  let res: number;
+  try {
+    const initial = gl16(f, lo, hi);
+    res = adaptive(lo, hi, initial, 8);
+  } catch (err) {
+    const fallback = tanhSinhIntegral(f, lo, hi, Math.max(tol, 1e-9));
+    if (fallback !== null) return sign * fallback;
+    throw err;
+  }
+
+  if (timedOut || unconverged) {
+    const fallback = tanhSinhIntegral(f, lo, hi, Math.max(tol, 1e-9));
+    if (fallback !== null) return sign * fallback;
+    if (timedOut) throw new Error('Time Out');
+  }
   if (!Number.isFinite(res)) throw new Error('Math ERROR');
   return sign * res;
 }

@@ -41,6 +41,7 @@ export interface HardwareSpec {
   designHeight: number;
   physicalMm: { width: number; height: number };
   functionsCount?: number;
+  digitsDisplay?: string;
   hasSolar: boolean;
   dpadStyle: 'silver-replay' | 'cw-ok-ring';
   cornerRadius: string;
@@ -52,8 +53,10 @@ export interface DisplaySpec {
   engine: 'ES' | 'CW';
   style: 'dot-matrix' | 'hires';
   bezelHeightPx: number;
+  resolution?: string | { width: number; height: number; gradations?: number };
   screenBg: string;
   screenInk: string;
+  greyScale?: string[];
   indicators: string[];
 }
 

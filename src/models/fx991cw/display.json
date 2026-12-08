@@ -1,9 +1,11 @@
 {
   "engine": "CW",
   "style": "hires",
-  "bezelHeightPx": 130,
-  "screenBg": "#e4e8e6",
-  "screenInk": "#10151a",
-  "resolutionNote": "TODO-VERIFY: confirm exact hi-res 4-grayscale dot-matrix pixel count (63x192)",
+  "bezelHeightPx": 134,
+  "resolution": { "width": 192, "height": 63, "gradations": 4 },
+  "screenBg": "#eef2ef",
+  "screenInk": "#12181c",
+  "greyScale": ["#eef2ef", "#c3cdc8", "#65726c", "#12181c"],
+  "resolutionNote": "Verified from official FX-991CW specs: 192x63 full dot-matrix LCD with 4-gradation greyscale.",
   "indicators": ["S", "A", "M", "D", "R", "G", "FIX", "SCI", "Math", "▲▼"]
 }

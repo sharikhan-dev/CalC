@@ -19,6 +19,7 @@ export function resolveModelError(
     'Range ERROR',
     "Can't Solve",
     'Time Out',
+    'Circular ERROR',
   ];
 
   const matched = knownTypes.find((t) => msg === t) ?? 'Syntax ERROR';

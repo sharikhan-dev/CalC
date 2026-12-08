@@ -13,9 +13,7 @@
     { "id": "MATRIX", "index": 10, "label": "Matrix", "short": "MAT", "icon": "[]" },
     { "id": "VECTOR", "index": 11, "label": "Vector", "short": "VCT", "icon": "→" },
     { "id": "RATIO", "index": 12, "label": "Ratio", "short": "RATIO", "icon": "a:b" },
-    { "id": "VERIFY", "index": 13, "label": "Verify", "short": "VER", "icon": "✓" },
-    { "id": "MATHBOX", "index": 14, "label": "Math Box", "short": "MBOX", "icon": "⚄" },
-    { "id": "PERIODIC", "index": 15, "label": "Periodic Table", "short": "ELEM", "icon": "H", "todoVerify": true }
+    { "id": "MATHBOX", "index": 13, "label": "Math Box", "short": "MBOX", "icon": "⚄" }
   ],
   "errors": {
     "Math ERROR": "Calculation result out of range or illegal math operation",
@@ -25,7 +23,8 @@
     "Dimension ERROR": "Incompatible matrix or vector dimensions",
     "Can't Solve": "Numeric solver could not locate a root",
     "Circular ERROR": "Circular cell reference in Spreadsheet",
-    "Range ERROR": "Value out of permitted range"
+    "Range ERROR": "Value out of permitted range",
+    "Time Out": "Numerical integration or solver iteration limit exceeded"
   },
-  "verifyNote": "TODO-VERIFY: confirm exact ClassWiz HOME app icon order and whether Periodic Table exists on FX-991CW"
+  "verifyNote": "Verified against official FX-991CW manual HOME screen: exact 13 apps (Calculate, Statistics, Distribution, Spreadsheet, Table, Equation, Inequality, Complex, Base-N, Matrix, Vector, Ratio, Math Box). Verify mode is inside Calculate TOOLS."
 }

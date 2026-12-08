@@ -104,7 +104,7 @@ export function primeFactorize(n: number): { prime: number; exp: number }[] | nu
  * 3) Single surd: (a * sqrt(r)) / b
  * 4) Two-term surd (e.g., (sqrt(6) ± sqrt(2))/4, a + b*sqrt(r))
  */
-export function recognizeExact(val: number, preferExact = true): ExactResult {
+export function recognizeExact(val: number, preferExact = true, allowSurdPi = true): ExactResult {
   if (!Number.isFinite(val)) {
     return { kind: 'decimal', numeric: val };
   }
@@ -125,6 +125,10 @@ export function recognizeExact(val: number, preferExact = true): ExactResult {
       num: rat.num,
       den: rat.den,
     };
+  }
+
+  if (!allowSurdPi) {
+    return { kind: 'decimal', numeric: val };
   }
 
   // 2. Pi multiple: val / pi is rational
@@ -233,13 +237,18 @@ export function recognizeExact(val: number, preferExact = true): ExactResult {
  */
 export function casioPrecision(val: number): number {
   if (!Number.isFinite(val)) return val;
-  if (Math.abs(val) > 9.999999999e99) {
+  if (Math.abs(val) >= 1e100) {
     throw new Error('Math ERROR');
   }
   if (Math.abs(val) < 1e-99) return 0;
   try {
+    const rounded10 = new Decimal(val).toSignificantDigits(10);
+    if (rounded10.abs().gte('1e100')) {
+      throw new Error('Math ERROR');
+    }
     return new Decimal(val).toSignificantDigits(14).toNumber();
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message === 'Math ERROR') throw err;
     return val;
   }
 }

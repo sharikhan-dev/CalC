@@ -1,6 +1,7 @@
 export {
   computeStatistics,
   estimateYHat,
+  estimateXHat,
   type StatSummary,
 } from '../modules/stat';
 export {

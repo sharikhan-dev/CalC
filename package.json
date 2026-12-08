@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx tests/unit/engine.golden.test.ts && tsx tests/unit/fx82es.manual.test.ts && tsx tests/unit/fx991es.manual.test.ts"
+    "test": "tsx tests/unit/engine.golden.test.ts && tsx tests/unit/fx82es.manual.test.ts && tsx tests/unit/fx991es.manual.test.ts && tsx tests/unit/fx991cw.manual.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

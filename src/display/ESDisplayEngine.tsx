@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { CalculatorState } from '../core/stateMachine';
 import type { VariableName } from '../core/types';
 import { MODEL_REGISTRY } from '../models/registry';
-import { SCIENTIFIC_CONSTANTS, UNIT_CONVERSIONS } from '../engine/constants';
+import { SCIENTIFIC_CONSTANTS_991ES, UNIT_CONVERSIONS } from '../engine/constants';
 import { ExactResultRenderer, MathExprRenderer } from '../ui/MathNodeRenderer';
 import { ModePanel } from '../ui/ModePanels';
 import { computeIndicators } from './IndicatorManager';
@@ -436,7 +436,7 @@ const ESMenuView: React.FC<{
           <button type="button" onClick={() => onPatchState({ menu: null })} className="underline">ESC</button>
         </div>
         <div className="grid grid-cols-2 gap-0.5">
-          {SCIENTIFIC_CONSTANTS.map((c) => (
+          {SCIENTIFIC_CONSTANTS_991ES.map((c) => (
             <button key={c.code} type="button" onClick={() => onAction(`INSERT_CONST:${c.code}`)} className="text-left px-1 border border-current/20 truncate hover:bg-current/15">
               <b>{c.code}:{c.symbol}</b> {c.name}
             </button>

@@ -3,6 +3,7 @@ import type {
   CalcError,
   CalcMode,
   CursorPos,
+  CWUiState,
   ExactResult,
   ExprNode,
   HistoryEntry,
@@ -29,10 +30,11 @@ import {
 import { evaluateExpression, evaluateToVal } from '../engine/evaluator';
 import { primeFactorize } from '../engine/exact';
 import { newtonSolve } from '../modules/calculus';
-import { SCIENTIFIC_CONSTANTS, UNIT_CONVERSIONS } from '../engine/constants';
+import { getScientificConstants, UNIT_CONVERSIONS } from '../engine/constants';
 import { soundEngine } from '../audio/soundEngine';
 import { resolveModelError } from '../engine/error-handler';
 import { MODEL_REGISTRY } from '../models/registry';
+import { createInitialCWUi, reduceCWAction } from './cwStateMachine';
 
 export interface CalculatorState {
   model: ModelId;
@@ -60,14 +62,15 @@ export interface CalculatorState {
   menu: MenuOverlay | null;
   // Module persistent states per model
   statRows: StatRow[];
-  matrices: Record<'MatA' | 'MatB' | 'MatC' | 'MatAns', MatrixData>;
-  vectors: Record<'VctA' | 'VctB' | 'VctC' | 'VctAns', VectorData>;
+  matrices: Record<'MatA' | 'MatB' | 'MatC' | 'MatD' | 'MatAns', MatrixData>;
+  vectors: Record<'VctA' | 'VctB' | 'VctC' | 'VctD' | 'VctAns', VectorData>;
   spreadsheet: Record<string, string>;
   tableExpr: ExprNode[];
   tableStart: number;
   tableEnd: number;
   tableStep: number;
   statusToast?: string;
+  cwUi?: CWUiState;
 }
 
 export const DEFAULT_SETUP: SetupConfig = {
@@ -82,6 +85,9 @@ export const DEFAULT_SETUP: SetupConfig = {
   statFreq: false,
   complexOutput: 'a+bi',
   engSymbols: false,
+  cwContrast: 3,
+  cwAutoPowerOff: 10,
+  cwQrVersion: 11,
 };
 
 export const ZERO_RESULT: ExactResult = { kind: 'rational', numeric: 0, num: 0, den: 1 };
@@ -125,12 +131,14 @@ export function createInitialState(model: ModelId): CalculatorState {
       MatA: { rows: 2, cols: 2, values: [[2, 1], [5, 3]] },
       MatB: { rows: 2, cols: 2, values: [[1, 4], [2, 2]] },
       MatC: { rows: 3, cols: 3, values: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] },
+      MatD: { rows: 2, cols: 2, values: [[1, 0], [0, 1]] },
       MatAns: { rows: 2, cols: 2, values: [[0, 0], [0, 0]] },
     },
     vectors: {
       VctA: { dim: 3, values: [2, 3, -1] },
       VctB: { dim: 3, values: [4, -1, 2] },
       VctC: { dim: 3, values: [1, 0, 0] },
+      VctD: { dim: 3, values: [0, 1, 0] },
       VctAns: { dim: 3, values: [0, 0, 0] },
     },
     spreadsheet: {
@@ -149,6 +157,7 @@ export function createInitialState(model: ModelId): CalculatorState {
     tableStart: -2,
     tableEnd: 4,
     tableStep: 1,
+    cwUi: model === '991cw' ? createInitialCWUi() : undefined,
   };
 }
 
@@ -254,6 +263,12 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
     return { ...state, shift: false, alpha: false };
   }
 
+  // Dedicated FX-991CW (ClassWiz) menu/navigation reducer
+  if (state.model === '991cw') {
+    const cwHandled = reduceCWAction(state, rawAction, reduceCalculatorAction);
+    if (cwHandled) return cwHandled;
+  }
+
   // Modifier keys
   if (rawAction === 'SHIFT') {
     return { ...state, shift: !state.shift, alpha: false };
@@ -351,10 +366,24 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
     return s;
   }
 
-  // Handle STO / RCL quick variable selection
+  // Handle STO / RCL quick variable selection (accepts both VAR:* and direct ES physical variable keys without ALPHA!)
   if (s.menu?.type === 'STO' || s.menu?.type === 'RCL') {
-    if (rawAction.startsWith('VAR:')) {
-      const varName = rawAction.slice(4) as VariableName;
+    const directEsVarMap: Record<string, VariableName> = {
+      'CHAR:−': 'A',
+      DMS_KEY: 'B',
+      'MENU:HYP': 'C',
+      'FUNC:sin': 'D',
+      'FUNC:cos': 'E',
+      'FUNC:tan': 'F',
+      'CHAR:)': 'X',
+      TOGGLE_SD: 'Y',
+      M_PLUS: 'M',
+    };
+    const varName: VariableName | undefined = rawAction.startsWith('VAR:')
+      ? (rawAction.slice(4) as VariableName)
+      : directEsVarMap[rawAction];
+
+    if (varName) {
       if (s.menu.type === 'STO') {
         let valToStore = s.result ? s.result.numeric : s.ans.numeric;
         if (s.expr.length > 0 && !s.result) {
@@ -576,16 +605,17 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
     if (d === '6') return reduceCalculatorAction({ ...s, menu: null }, 'FUNC:Neg');
   }
 
-  // Handle 2-digit keypad code entry (01–40) inside CONST / CONV menus
+  // Handle 2-digit keypad code entry (01–40 on ES, 01–47 on CW) inside CONST / CONV menus
   if ((s.menu?.type === 'CONST' || s.menu?.type === 'CONV') && rawAction.startsWith('CHAR:')) {
     const ch = rawAction.slice(5);
     if (/^[0-9]$/.test(ch)) {
       const nextBuf = ((s.menu.codeBuffer ?? '') + ch).slice(-2);
       if (nextBuf.length === 2) {
         const prefix = s.menu.type === 'CONST' ? 'INSERT_CONST:' : 'INSERT_CONV:';
+        const modelConsts = getScientificConstants(s.model);
         const valid =
           s.menu.type === 'CONST'
-            ? SCIENTIFIC_CONSTANTS.some((c) => c.code === nextBuf)
+            ? modelConsts.some((c) => c.code === nextBuf)
             : UNIT_CONVERSIONS.some((c) => c.code === nextBuf);
         if (valid) {
           return reduceCalculatorAction({ ...s, menu: null }, `${prefix}${nextBuf}`);
@@ -594,6 +624,17 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
       }
       return { ...s, menu: { ...s.menu, codeBuffer: nextBuf } };
     }
+  }
+
+  // Direct Complex output format switching (used by CW CATALOG)
+  if (rawAction.startsWith('CMPLX_FMT:')) {
+    const fmt = rawAction.slice('CMPLX_FMT:'.length) as 'a+bi' | 'r<theta';
+    return {
+      ...s,
+      menu: null,
+      setup: { ...s.setup, complexOutput: fmt },
+      statusToast: fmt === 'r<theta' ? '▸r∠θ' : '▸a+bi',
+    };
   }
 
   // Context-aware SHIFT+2 (CMPLX) and SHIFT+3 (BASE)
@@ -749,11 +790,13 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
       return insertExprToken(s, { kind: 'const', name: 'i', display: 'i' });
     }
     if (!s.result) return s;
-    return { ...s, forceDecimal: true, engShift: s.engShift + 1 };
+    const nextShift = s.engShift === -1 ? 1 : s.engShift + 1;
+    return { ...s, forceDecimal: true, engShift: nextShift };
   }
   if (rawAction === 'ENG_LEFT') {
     if (!s.result) return s;
-    return { ...s, forceDecimal: true, engShift: s.engShift - 1 };
+    const nextShift = s.engShift <= 1 ? -1 : s.engShift - 1;
+    return { ...s, forceDecimal: true, engShift: nextShift };
   }
   if (rawAction === 'DMS_KEY') {
     if (s.result) {
@@ -763,12 +806,17 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
   }
   if (rawAction === 'FACT') {
     if (!s.result) return s;
-    const factors = primeFactorize(Math.round(s.result.numeric));
+    const val = s.result.numeric;
+    const rounded = Math.round(val);
+    if (!Number.isFinite(val) || Math.abs(val - rounded) > 1e-11) {
+      return { ...s, statusToast: 'Integer ≥ 2 required' };
+    }
+    const factors = primeFactorize(rounded);
     if (!factors) return s;
     if (s.result.kind === 'fact') {
-      return { ...s, result: { kind: 'rational', numeric: s.result.numeric, num: Math.round(s.result.numeric), den: 1 } };
+      return { ...s, result: { kind: 'rational', numeric: rounded, num: rounded, den: 1 } };
     }
-    return { ...s, result: { kind: 'fact', numeric: s.result.numeric, factors } };
+    return { ...s, result: { kind: 'fact', numeric: rounded, factors } };
   }
 
   // M+ / M-
@@ -848,7 +896,7 @@ export function reduceCalculatorAction(state: CalculatorState, rawAction: string
   // Insert constant from CONST menu
   if (rawAction.startsWith('INSERT_CONST:')) {
     const code = rawAction.slice(13);
-    const c = SCIENTIFIC_CONSTANTS.find((item) => item.code === code);
+    const c = getScientificConstants(cleanState.model).find((item) => item.code === code);
     if (!c) return cleanState;
     return insertExprToken(cleanState, { kind: 'const', name: c.symbol, display: c.symbol, value: c.value });
   }

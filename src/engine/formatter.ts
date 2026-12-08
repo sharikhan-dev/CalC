@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import type { BaseMode, ExactResult, SetupConfig } from '../core/types';
 import { ENG_SYMBOLS } from './constants';
+import { recognizeExact } from './exact';
 
 export interface FormattedDecimal {
   mantissa: string;
@@ -23,7 +24,8 @@ export function formatDecimalValue(
       return { mantissa: applyMark((0).toFixed(setup.fixDigits)) };
     }
     if (setup.numberFormat === 'SCI') {
-      const digits = Math.max(0, setup.sciDigits - 1);
+      const sig = setup.sciDigits === 0 ? 10 : setup.sciDigits;
+      const digits = Math.max(0, sig - 1);
       return { mantissa: applyMark((0).toFixed(digits)), exponent: '00' };
     }
     return { mantissa: '0' };
@@ -32,11 +34,15 @@ export function formatDecimalValue(
   const d = new Decimal(val).toSignificantDigits(10);
   const absVal = d.abs();
 
-  // Engineering shift active
+  // Engineering shift active:
+  // engShiftSteps === 1: snap to baseEngExp (1st ENG press: 1234 -> 1.234×10^3 / 1.234k)
+  // engShiftSteps >= 2: shift decimal right (decrease exponent by 3 per press)
+  // engShiftSteps <= -1: SHIFT+ENG shifts decimal left (increase exponent by 3 per press)
   if (engShiftSteps !== 0) {
     const expRaw = Math.floor(Math.log10(absVal.toNumber()));
     const baseEngExp = Math.floor(expRaw / 3) * 3;
-    const targetExp = baseEngExp + engShiftSteps * 3;
+    const stepOffset = engShiftSteps > 0 ? -(engShiftSteps - 1) : -engShiftSteps;
+    const targetExp = baseEngExp + stepOffset * 3;
     const scaled = d.div(Decimal.pow(10, targetExp)).toSignificantDigits(10);
     const mantissa = applyMark(scaled.toFixed().replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0*$/, ''));
     if (setup.engSymbols && ENG_SYMBOLS[targetExp] !== undefined && targetExp !== 0) {
@@ -124,6 +130,56 @@ export function formatBaseN(val: number, base: BaseMode): string {
   return bin.length > 16 ? bin.slice(-16) : bin;
 }
 
+export function formatDecimalFull(val: number, setup: SetupConfig, engShiftSteps = 0): string {
+  const f = formatDecimalValue(val, setup, engShiftSteps);
+  if (f.engSuffix) return `${f.mantissa}${f.engSuffix}`;
+  if (f.exponent) return `${f.mantissa}×10^${f.exponent}`;
+  return f.mantissa;
+}
+
+function formatComplexComponent(val: number, setup: SetupConfig, preferExact: boolean): string {
+  if (preferExact) {
+    const ex = recognizeExact(val, true, true);
+    if (ex.kind !== 'decimal') {
+      return formatExactText(ex, setup);
+    }
+  }
+  return formatDecimalFull(val, setup);
+}
+
+export function formatComplexText(
+  re: number,
+  im: number,
+  setup: SetupConfig,
+  forceDecimal = false
+): string {
+  const preferExact =
+    !forceDecimal &&
+    setup.ioFormat === 'MthIO' &&
+    setup.mathOutput === 'MathO' &&
+    setup.numberFormat !== 'FIX' &&
+    setup.numberFormat !== 'SCI';
+
+  if (setup.complexOutput === 'r<theta') {
+    const r = Math.hypot(re, im);
+    let theta = Math.atan2(im === 0 ? 0 : im, re === 0 ? 0 : re);
+    if (setup.angleUnit === 'DEG') theta = (theta * 180) / Math.PI;
+    else if (setup.angleUnit === 'GRA') theta = (theta * 200) / Math.PI;
+    const rStr = formatComplexComponent(r, setup, preferExact);
+    const tStr = formatComplexComponent(theta, setup, preferExact);
+    return `${rStr}∠${tStr}`;
+  }
+
+  const reClean = Math.abs(re) < 1e-12 ? 0 : re;
+  const imClean = Math.abs(im) < 1e-12 ? 0 : im;
+  const rStr = formatComplexComponent(reClean, setup, preferExact);
+  const absIm = Math.abs(imClean);
+  const iStr = formatComplexComponent(absIm, setup, preferExact);
+  if (imClean === 0) return rStr;
+  if (reClean === 0) return `${imClean < 0 ? '−' : ''}${Math.abs(absIm - 1) < 1e-12 ? '' : iStr}i`;
+  return `${rStr}${imClean < 0 ? '−' : '+'}${Math.abs(absIm - 1) < 1e-12 ? '' : iStr}i`;
+}
+
 export function formatExactText(res: ExactResult, setup: SetupConfig): string {
   if (res.kind === 'text' || res.kind === 'boolean') return res.text ?? '';
   if (res.kind === 'basen' && res.baseMode !== undefined) {
@@ -134,23 +190,7 @@ export function formatExactText(res: ExactResult, setup: SetupConfig): string {
     return res.factors.map((f) => (f.exp > 1 ? `${f.prime}^${f.exp}` : `${f.prime}`)).join('×');
   }
   if (res.kind === 'complex' && res.complex) {
-    const { re, im } = res.complex;
-    if (setup.complexOutput === 'r<theta') {
-      const r = Math.hypot(re, im);
-      let theta = Math.atan2(im, re);
-      if (setup.angleUnit === 'DEG') theta = (theta * 180) / Math.PI;
-      else if (setup.angleUnit === 'GRA') theta = (theta * 200) / Math.PI;
-      const rf = formatDecimalValue(r, setup);
-      const tf = formatDecimalValue(theta, setup);
-      return `${rf.mantissa}∠${tf.mantissa}`;
-    }
-    const reClean = Math.abs(re) < 1e-12 ? 0 : re;
-    const imClean = Math.abs(im) < 1e-12 ? 0 : im;
-    const rStr = formatDecimalValue(reClean, setup).mantissa;
-    const iStr = formatDecimalValue(Math.abs(imClean), setup).mantissa;
-    if (imClean === 0) return rStr;
-    if (reClean === 0) return `${imClean < 0 ? '−' : ''}${Math.abs(imClean) === 1 ? '' : iStr}i`;
-    return `${rStr}${imClean < 0 ? '−' : '+'}${Math.abs(imClean) === 1 ? '' : iStr}i`;
+    return formatComplexText(res.complex.re, res.complex.im, setup, false);
   }
   if (res.kind === 'rational' && res.num !== undefined && res.den !== undefined) {
     if (res.den === 1) return String(res.num);

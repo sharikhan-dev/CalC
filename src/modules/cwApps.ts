@@ -1,9 +1,11 @@
 /**
  * ClassWiz FX-991CW Specialized Apps:
- * - Periodic Table (elements + atomic mass + molar mass calculator)
  * - Ratio Solver (A:B = X:D / A:B = C:X)
- * - Spreadsheet Formula Engine (A1..E10 cells with =SUM, =MEAN, =MIN, =MAX, arithmetic)
+ * - Spreadsheet Formula Engine (A1..E45 cells with $A$1/$A1/A$1 absolute refs,
+ *   =SUM, =MEAN, =MIN, =MAX, Fill Formula, Fill Value, Column 1-VAR Stats, strict Circular ERROR detection)
+ * - Math Box (Dice Roll & Coin Toss probability simulation)
  */
+import { computeStatistics, type StatSummary } from './stat';
 
 export interface PeriodicElement {
   z: number;
@@ -34,28 +36,10 @@ export const PERIODIC_ELEMENTS: PeriodicElement[] = [
   { z: 18, symbol: 'Ar', name: 'Argon', mass: 39.948, category: 'Noble Gas' },
   { z: 19, symbol: 'K', name: 'Potassium', mass: 39.098, category: 'Alkali Metal' },
   { z: 20, symbol: 'Ca', name: 'Calcium', mass: 40.078, category: 'Alkaline Earth' },
-  { z: 22, symbol: 'Ti', name: 'Titanium', mass: 47.867, category: 'Transition' },
-  { z: 24, symbol: 'Cr', name: 'Chromium', mass: 51.996, category: 'Transition' },
-  { z: 25, symbol: 'Mn', name: 'Manganese', mass: 54.938, category: 'Transition' },
   { z: 26, symbol: 'Fe', name: 'Iron', mass: 55.845, category: 'Transition' },
-  { z: 27, symbol: 'Co', name: 'Cobalt', mass: 58.933, category: 'Transition' },
-  { z: 28, symbol: 'Ni', name: 'Nickel', mass: 58.693, category: 'Transition' },
   { z: 29, symbol: 'Cu', name: 'Copper', mass: 63.546, category: 'Transition' },
-  { z: 30, symbol: 'Zn', name: 'Zinc', mass: 65.38, category: 'Transition' },
-  { z: 35, symbol: 'Br', name: 'Bromine', mass: 79.904, category: 'Halogen' },
-  { z: 36, symbol: 'Kr', name: 'Krypton', mass: 83.798, category: 'Noble Gas' },
   { z: 47, symbol: 'Ag', name: 'Silver', mass: 107.87, category: 'Transition' },
-  { z: 50, symbol: 'Sn', name: 'Tin', mass: 118.71, category: 'Post-Transition' },
-  { z: 53, symbol: 'I', name: 'Iodine', mass: 126.9, category: 'Halogen' },
-  { z: 54, symbol: 'Xe', name: 'Xenon', mass: 131.29, category: 'Noble Gas' },
-  { z: 56, symbol: 'Ba', name: 'Barium', mass: 137.33, category: 'Alkaline Earth' },
-  { z: 74, symbol: 'W', name: 'Tungsten', mass: 183.84, category: 'Transition' },
-  { z: 78, symbol: 'Pt', name: 'Platinum', mass: 195.08, category: 'Transition' },
   { z: 79, symbol: 'Au', name: 'Gold', mass: 196.97, category: 'Transition' },
-  { z: 80, symbol: 'Hg', name: 'Mercury', mass: 200.59, category: 'Transition' },
-  { z: 82, symbol: 'Pb', name: 'Lead', mass: 207.2, category: 'Post-Transition' },
-  { z: 88, symbol: 'Ra', name: 'Radium', mass: 226.0, category: 'Alkaline Earth' },
-  { z: 92, symbol: 'U', name: 'Uranium', mass: 238.03, category: 'Actinide' },
 ];
 
 export function solveRatio(
@@ -73,56 +57,247 @@ export function solveRatio(
   }
 }
 
+export function evalSpreadsheetCellStrict(
+  ref: string,
+  cells: Record<string, string>,
+  visited = new Set<string>()
+): number {
+  const normRef = ref.replace(/\$/g, '').toUpperCase();
+  if (visited.has(normRef)) throw new Error('Circular ERROR');
+  visited.add(normRef);
+
+  const raw = (cells[normRef] ?? '').trim();
+  if (!raw) return 0;
+  if (!raw.startsWith('=')) {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) throw new Error('Syntax ERROR');
+    return n;
+  }
+
+  let expr = raw.slice(1).toUpperCase().trim();
+
+  // Range functions with optional $ absolute markers: SUM($A$1:$A$5), MEAN(A1:A5), MIN(A1:B3), MAX(...)
+  expr = expr.replace(
+    /(SUM|MEAN|MIN|MAX)\(\$?([A-E])\$?(\d+):\$?([A-E])\$?(\d+)\)/g,
+    (_, fn, c1, r1, c2, r2) => {
+      const vals: number[] = [];
+      const colStart = c1.charCodeAt(0);
+      const colEnd = c2.charCodeAt(0);
+      const rowStart = parseInt(r1, 10);
+      const rowEnd = parseInt(r2, 10);
+      for (let c = Math.min(colStart, colEnd); c <= Math.max(colStart, colEnd); c++) {
+        for (let r = Math.min(rowStart, rowEnd); r <= Math.max(rowStart, rowEnd); r++) {
+          const key = `${String.fromCharCode(c)}${r}`;
+          vals.push(evalSpreadsheetCellStrict(key, cells, new Set(visited)));
+        }
+      }
+      if (vals.length === 0) return '0';
+      if (fn === 'SUM') return String(vals.reduce((a, b) => a + b, 0));
+      if (fn === 'MEAN') return String(vals.reduce((a, b) => a + b, 0) / vals.length);
+      if (fn === 'MIN') return String(Math.min(...vals));
+      if (fn === 'MAX') return String(Math.max(...vals));
+      return '0';
+    }
+  );
+
+  // Replace individual cell references including $A$1, $A1, A$1, A1
+  expr = expr.replace(/(?<![A-Z0-9_])(\$?)([A-E])(\$?)(\d+)\b/g, (_, _dc, col, _dr, row) => {
+    const v = evalSpreadsheetCellStrict(`${col}${row}`, cells, new Set(visited));
+    return `(${v})`;
+  });
+
+  // Safe arithmetic evaluation (only digits, + - * / ( ) . spaces, scientific e/E)
+  if (!/^[0-9+\-*/().\sEe]+$/.test(expr)) throw new Error('Syntax ERROR');
+  let res: number;
+  try {
+    const fn = new Function(`return (${expr});`);
+    res = Number(fn());
+  } catch {
+    throw new Error('Syntax ERROR');
+  }
+  if (!Number.isFinite(res)) throw new Error('Math ERROR');
+  return res;
+}
+
 export function evalSpreadsheetCell(
   ref: string,
   cells: Record<string, string>,
   visited = new Set<string>()
 ): number {
-  if (visited.has(ref)) return NaN;
-  visited.add(ref);
-  const raw = (cells[ref] ?? '').trim();
-  if (!raw) return 0;
-  if (!raw.startsWith('=')) {
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : 0;
-  }
-
-  let expr = raw.slice(1).toUpperCase().trim();
-
-  // Range functions: SUM(A1:A5), MEAN(A1:A5), MIN(A1:A5), MAX(A1:A5)
-  expr = expr.replace(/(SUM|MEAN|MIN|MAX)\(([A-E])(\d+):([A-E])(\d+)\)/g, (_, fn, c1, r1, c2, r2) => {
-    const vals: number[] = [];
-    const colStart = c1.charCodeAt(0);
-    const colEnd = c2.charCodeAt(0);
-    const rowStart = parseInt(r1, 10);
-    const rowEnd = parseInt(r2, 10);
-    for (let c = Math.min(colStart, colEnd); c <= Math.max(colStart, colEnd); c++) {
-      for (let r = Math.min(rowStart, rowEnd); r <= Math.max(rowStart, rowEnd); r++) {
-        const key = `${String.fromCharCode(c)}${r}`;
-        vals.push(evalSpreadsheetCell(key, cells, new Set(visited)));
-      }
-    }
-    if (vals.length === 0) return '0';
-    if (fn === 'SUM') return String(vals.reduce((a, b) => a + b, 0));
-    if (fn === 'MEAN') return String(vals.reduce((a, b) => a + b, 0) / vals.length);
-    if (fn === 'MIN') return String(Math.min(...vals));
-    if (fn === 'MAX') return String(Math.max(...vals));
-    return '0';
-  });
-
-  // Replace individual cell references like A1, B3
-  expr = expr.replace(/\b([A-E])(\d+)\b/g, (_, col, row) => {
-    const v = evalSpreadsheetCell(`${col}${row}`, cells, new Set(visited));
-    return `(${Number.isFinite(v) ? v : 0})`;
-  });
-
-  // Safe arithmetic evaluation (only digits, + - * / ( ) . spaces)
-  if (!/^[0-9+\-*/().\s]+$/.test(expr)) return NaN;
   try {
-    const fn = new Function(`return (${expr});`);
-    const res = Number(fn());
-    return Number.isFinite(res) ? res : NaN;
+    return evalSpreadsheetCellStrict(ref, cells, visited);
   } catch {
     return NaN;
   }
+}
+
+/**
+ * ClassWiz Spreadsheet "Fill Formula" (TOOLS -> Fill Formula):
+ * Copies a formula from startCell across range (startCol..endCol, startRow..endRow),
+ * adjusting relative references (A1) while locking absolute references ($A$1, $A1, A$1).
+ */
+export function fillFormula(
+  cells: Record<string, string>,
+  formula: string,
+  rangeStart: string,
+  rangeEnd: string
+): Record<string, string> {
+  const m1 = /^([A-E])(\d+)$/i.exec(rangeStart.trim());
+  const m2 = /^([A-E])(\d+)$/i.exec(rangeEnd.trim());
+  if (!m1 || !m2) throw new Error('Range ERROR');
+
+  const c1 = m1[1].toUpperCase().charCodeAt(0);
+  const r1 = parseInt(m1[2], 10);
+  const c2 = m2[1].toUpperCase().charCodeAt(0);
+  const r2 = parseInt(m2[2], 10);
+  const colMin = Math.min(c1, c2);
+  const colMax = Math.max(c1, c2);
+  const rowMin = Math.min(r1, r2);
+  const rowMax = Math.max(r1, r2);
+  if (rowMin < 1 || rowMax > 45) throw new Error('Range ERROR');
+
+  const next = { ...cells };
+  const baseFormula = formula.trim().startsWith('=') ? formula.trim() : `=${formula.trim()}`;
+
+  for (let c = colMin; c <= colMax; c++) {
+    for (let r = rowMin; r <= rowMax; r++) {
+      const dc = c - colMin;
+      const dr = r - rowMin;
+      const shifted = baseFormula.replace(
+        /(?<![A-Z0-9_])(\$?)([A-E])(\$?)(\d+)\b/gi,
+        (_, absCol: string, colChar: string, absRow: string, rowDigits: string) => {
+          const origCol = colChar.toUpperCase().charCodeAt(0);
+          const origRow = parseInt(rowDigits, 10);
+          const newColCode = absCol ? origCol : Math.min(69, Math.max(65, origCol + dc));
+          const newRow = absRow ? origRow : Math.min(45, Math.max(1, origRow + dr));
+          return `${absCol}${String.fromCharCode(newColCode)}${absRow}${newRow}`;
+        }
+      );
+      next[`${String.fromCharCode(c)}${r}`] = shifted;
+    }
+  }
+  return next;
+}
+
+/**
+ * ClassWiz Spreadsheet "Fill Value" (TOOLS -> Fill Value):
+ * Writes a constant numeric value across all cells in rangeStart:rangeEnd.
+ */
+export function fillValue(
+  cells: Record<string, string>,
+  value: string,
+  rangeStart: string,
+  rangeEnd: string
+): Record<string, string> {
+  const m1 = /^([A-E])(\d+)$/i.exec(rangeStart.trim());
+  const m2 = /^([A-E])(\d+)$/i.exec(rangeEnd.trim());
+  if (!m1 || !m2) throw new Error('Range ERROR');
+  const c1 = m1[1].toUpperCase().charCodeAt(0);
+  const r1 = parseInt(m1[2], 10);
+  const c2 = m2[1].toUpperCase().charCodeAt(0);
+  const r2 = parseInt(m2[2], 10);
+  const rowMin = Math.min(r1, r2);
+  const rowMax = Math.max(r1, r2);
+  if (rowMin < 1 || rowMax > 45) throw new Error('Range ERROR');
+
+  const next = { ...cells };
+  for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+    for (let r = rowMin; r <= rowMax; r++) {
+      next[`${String.fromCharCode(c)}${r}`] = value.trim();
+    }
+  }
+  return next;
+}
+
+/**
+ * ClassWiz Spreadsheet 1-VAR Statistics on a column (e.g. A1:A45).
+ */
+export function computeSpreadsheetColumnStats(
+  cells: Record<string, string>,
+  col: 'A' | 'B' | 'C' | 'D' | 'E',
+  maxRow = 45
+): StatSummary | null {
+  const rows: { x: number; freq: number }[] = [];
+  for (let r = 1; r <= maxRow; r++) {
+    const key = `${col}${r}`;
+    if (!cells[key]?.trim()) continue;
+    const v = evalSpreadsheetCell(key, cells);
+    if (Number.isFinite(v)) rows.push({ x: v, freq: 1 });
+  }
+  if (rows.length === 0) return null;
+  return computeStatistics(rows, '1-VAR');
+}
+
+// ================= MATH BOX (Dice Roll & Coin Toss) =================
+
+export interface DiceRollResult {
+  diceCount: number;
+  attempts: number;
+  rolls: number[][];
+  sumCounts: Record<number, number>;
+  meanSum: number;
+}
+
+export function rollDice(diceCount: 1 | 2 | 3, attempts: number): DiceRollResult {
+  const safeAttempts = Math.max(1, Math.min(250, Math.round(attempts)));
+  const rolls: number[][] = [];
+  const sumCounts: Record<number, number> = {};
+  let totalSum = 0;
+
+  for (let i = 0; i < safeAttempts; i++) {
+    const one: number[] = [];
+    let s = 0;
+    for (let d = 0; d < diceCount; d++) {
+      const face = Math.floor(Math.random() * 6) + 1;
+      one.push(face);
+      s += face;
+    }
+    rolls.push(one);
+    sumCounts[s] = (sumCounts[s] ?? 0) + 1;
+    totalSum += s;
+  }
+
+  return {
+    diceCount,
+    attempts: safeAttempts,
+    rolls,
+    sumCounts,
+    meanSum: totalSum / safeAttempts,
+  };
+}
+
+export interface CoinTossResult {
+  coinsCount: number;
+  attempts: number;
+  headsTotal: number;
+  tailsTotal: number;
+  headsFreqByTrial: Record<number, number>;
+}
+
+export function tossCoins(coinsCount: 1 | 2 | 3, attempts: number): CoinTossResult {
+  const safeAttempts = Math.max(1, Math.min(250, Math.round(attempts)));
+  let headsTotal = 0;
+  let tailsTotal = 0;
+  const headsFreqByTrial: Record<number, number> = {};
+
+  for (let i = 0; i < safeAttempts; i++) {
+    let trialHeads = 0;
+    for (let c = 0; c < coinsCount; c++) {
+      if (Math.random() < 0.5) {
+        headsTotal++;
+        trialHeads++;
+      } else {
+        tailsTotal++;
+      }
+    }
+    headsFreqByTrial[trialHeads] = (headsFreqByTrial[trialHeads] ?? 0) + 1;
+  }
+
+  return {
+    coinsCount,
+    attempts: safeAttempts,
+    headsTotal,
+    tailsTotal,
+    headsFreqByTrial,
+  };
 }

@@ -45,14 +45,19 @@ function cDiv(a: Val, b: Val): Val {
 function cAbs(a: Val): number {
   return Math.hypot(a.re, a.im);
 }
+const cleanZero = (n: number): number => (n === 0 ? 0 : n);
+
 function cArg(a: Val): number {
-  return Math.atan2(a.im, a.re);
+  return Math.atan2(cleanZero(a.im), cleanZero(a.re));
 }
 function cPow(base: Val, exp: Val, allowComplex: boolean): Val {
   if (isReal(base) && isReal(exp)) {
     if (base.re === 0 && exp.re <= 0) throw new Error('Math ERROR');
     if (base.re < 0 && !Number.isInteger(exp.re)) {
       if (!allowComplex) throw new Error('Math ERROR');
+      if (Math.abs(exp.re - 0.5) < 1e-14) {
+        return { re: 0, im: Math.sqrt(-base.re) };
+      }
     } else {
       const r = Math.pow(base.re, exp.re);
       if (!Number.isFinite(r)) throw new Error('Math ERROR');
@@ -69,6 +74,13 @@ function cPow(base: Val, exp: Val, allowComplex: boolean): Val {
   const mag = Math.exp(exp.re * lnR - exp.im * theta);
   const ang = exp.im * lnR + exp.re * theta;
   return { re: mag * Math.cos(ang), im: mag * Math.sin(ang) };
+}
+
+function checkTrigDomain(x: number, unit: AngleUnit): void {
+  const ax = Math.abs(x);
+  if (unit === 'DEG' && ax >= 9e9) throw new Error('Math ERROR');
+  if (unit === 'RAD' && ax >= 5e7 * Math.PI) throw new Error('Math ERROR');
+  if (unit === 'GRA' && ax >= 1e10) throw new Error('Math ERROR');
 }
 
 function toRadians(x: number, unit: AngleUnit): number {
@@ -193,7 +205,8 @@ function tokenizeNodes(nodes: ExprNode[], baseMode: BaseMode, mode: CalcMode): P
             if (parsed > 0xffffffff) throw new Error('Math ERROR');
             val = parsed | 0;
           } else {
-            if (parsed > 2147483647) throw new Error('Math ERROR');
+            // Allow 2147483648 in literal so unary -2147483648 parses; post-eval check enforces [-2147483648, 2147483647]
+            if (parsed > 2147483648) throw new Error('Math ERROR');
             val = parsed;
           }
         } else {
@@ -265,6 +278,10 @@ class PrattParser {
     const t = this.peek();
     if (this.pos < this.tokens.length - 1) this.pos++;
     return t;
+  }
+
+  public isAtEnd(): boolean {
+    return this.peek().type === 'eof';
   }
 
   public parseExpression(minBp = 0): Val {
@@ -431,7 +448,7 @@ class PrattParser {
           }
           return mkReal(this.ctx.preAns.numeric);
         case 'Ran#':
-          return mkReal(Math.round(Math.random() * 1000) / 1000);
+          return mkReal(Math.floor(Math.random() * 1000) / 1000);
         default: {
           const v = this.ctx.vars[tok.name as VariableName];
           if (v !== undefined) return mkReal(v);
@@ -449,7 +466,7 @@ class PrattParser {
     if (tok.type === 'op' && (tok.op === '-' || tok.op === '+')) {
       // Unary minus has precedence below power (^ is 78, so -2^2 = -4!) and above * / (40)
       const val = this.parseExpression(65);
-      return tok.op === '-' ? { re: -val.re, im: -val.im } : val;
+      return tok.op === '-' ? { re: cleanZero(-val.re), im: cleanZero(-val.im) } : val;
     }
 
     if (tok.type === 'func') {
@@ -486,28 +503,32 @@ class PrattParser {
 
     switch (name) {
       case 'sin': {
-        const rad = toRadians(x.re, u);
         if (!isReal(x)) {
           return {
             re: Math.sin(x.re) * Math.cosh(x.im),
             im: Math.cos(x.re) * Math.sinh(x.im),
           };
         }
+        checkTrigDomain(x.re, u);
+        const rad = toRadians(x.re, u);
         const s = Math.sin(rad);
         return mkReal(Math.abs(s) < 1e-14 ? 0 : s);
       }
       case 'cos': {
-        const rad = toRadians(x.re, u);
         if (!isReal(x)) {
           return {
             re: Math.cos(x.re) * Math.cosh(x.im),
             im: -Math.sin(x.re) * Math.sinh(x.im),
           };
         }
+        checkTrigDomain(x.re, u);
+        const rad = toRadians(x.re, u);
         const c = Math.cos(rad);
         return mkReal(Math.abs(c) < 1e-14 ? 0 : c);
       }
       case 'tan': {
+        if (!isReal(x)) throw new Error('Math ERROR');
+        checkTrigDomain(x.re, u);
         const rad = toRadians(x.re, u);
         const c = Math.cos(rad);
         if (Math.abs(c) < 1e-14) throw new Error('Math ERROR');
@@ -812,6 +833,9 @@ export function evaluateToVal(nodes: ExprNode[], ctx: EvalContext): Val {
   if (tokens.length <= 1) throw new Error('Syntax ERROR');
   const parser = new PrattParser(tokens, ctx);
   const val = parser.parseExpression(0);
+  if (!parser.isAtEnd()) {
+    throw new Error('Syntax ERROR');
+  }
   if (
     !Number.isFinite(val.re) ||
     !Number.isFinite(val.im) ||
@@ -822,6 +846,8 @@ export function evaluateToVal(nodes: ExprNode[], ctx: EvalContext): Val {
   }
   return val;
 }
+
+const COMPARE_OPS = new Set(['=', '≠', '<', '>', '≤', '≥']);
 
 export function evaluateExpression(nodes: ExprNode[], ctx: EvalContext): ExactResult {
   let secondary: { label: string; value: number } | undefined;
@@ -834,7 +860,8 @@ export function evaluateExpression(nodes: ExprNode[], ctx: EvalContext): ExactRe
 
   const val = evaluateToVal(nodes, wrappedCtx);
 
-  if (ctx.mode === 'VERIFY') {
+  const hasComparison = nodes.some((n) => n.kind === 'char' && COMPARE_OPS.has(n.value));
+  if (ctx.mode === 'VERIFY' || (ctx.mode === 'COMP' && hasComparison)) {
     const isTrue = Math.abs(val.re) > 0.5;
     return {
       kind: 'boolean',
@@ -872,13 +899,14 @@ export function evaluateExpression(nodes: ExprNode[], ctx: EvalContext): ExactRe
     };
   }
 
-  const preferExact =
-    ctx.setup.ioFormat === 'MthIO' &&
-    ctx.setup.mathOutput !== 'LineO' &&
+  const isMathO = ctx.setup.ioFormat === 'MthIO' && ctx.setup.mathOutput === 'MathO';
+  const isLineO = ctx.setup.ioFormat === 'LineIO' && ctx.setup.mathOutput === 'LineO';
+  const allowExact =
+    (isMathO || isLineO) &&
     ctx.setup.numberFormat !== 'FIX' &&
     ctx.setup.numberFormat !== 'SCI';
 
-  const exact = recognizeExact(re, preferExact);
+  const exact = recognizeExact(re, allowExact, isMathO);
   if (secondary) exact.secondary = secondary;
   return exact;
 }

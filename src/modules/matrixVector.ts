@@ -20,6 +20,20 @@ export function matSub(a: MatrixData, b: MatrixData): MatrixData {
   };
 }
 
+export function matScale(a: MatrixData, k: number): MatrixData {
+  if (!Number.isFinite(k)) throw new Error('Math ERROR');
+  return {
+    rows: a.rows,
+    cols: a.cols,
+    values: a.values.map((row) =>
+      row.map((v) => {
+        const prod = v * k;
+        return Math.abs(prod) < 1e-12 ? 0 : prod;
+      })
+    ),
+  };
+}
+
 export function matMul(a: MatrixData, b: MatrixData): MatrixData {
   if (a.cols !== b.rows) throw new Error('Dimension ERROR');
   const values = Array.from({ length: a.rows }, (_, r) =>
@@ -112,6 +126,7 @@ export function vctDot(a: VectorData, b: VectorData): number {
 }
 
 export function vctCross(a: VectorData, b: VectorData): VectorData {
+  if (a.dim !== b.dim) throw new Error('Dimension ERROR');
   const ax = a.values[0] ?? 0, ay = a.values[1] ?? 0, az = a.values[2] ?? 0;
   const bx = b.values[0] ?? 0, by = b.values[1] ?? 0, bz = b.values[2] ?? 0;
   return {

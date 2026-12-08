@@ -14,6 +14,8 @@ export {
 } from './exact';
 export {
   formatBaseN,
+  formatComplexText,
+  formatDecimalFull,
   formatDecimalValue,
   formatDMS,
   formatExactText,
